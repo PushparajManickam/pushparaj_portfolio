@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion/paint_transform.dart';
 import '../theme/tokens.dart';
 
 /// Surface card that tilts in 3D toward the pointer, lifts, and follows the
@@ -94,14 +95,17 @@ class _HoverCardState extends State<HoverCard> {
         tween: Tween(end: pointer),
         duration: Motion.medium,
         curve: Curves.easeOut,
-        builder: (context, tilt, child) => Transform(
-          alignment: Alignment.center,
-          // Perspective + lift, then rotate toward the pointer.
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0011)
-            ..setEntry(1, 3, hovered && animate ? -4 : 0)
-            ..rotateX(-tilt.dy * widget.maxTilt)
-            ..rotateY(tilt.dx * widget.maxTilt),
+        builder: (context, tilt, child) => PaintTransform(
+          // At rest the card is flat: pass a true identity so PaintTransform
+          // refreshes semantics. Otherwise perspective + lift, then rotate
+          // toward the pointer.
+          transform: tilt == Offset.zero && !(hovered && animate)
+              ? Matrix4.identity()
+              : (Matrix4.identity()
+                ..setEntry(3, 2, 0.0011)
+                ..setEntry(1, 3, hovered && animate ? -4 : 0)
+                ..rotateX(-tilt.dy * widget.maxTilt)
+                ..rotateY(tilt.dx * widget.maxTilt)),
           child: child,
         ),
         child: card,

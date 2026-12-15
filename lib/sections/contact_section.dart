@@ -156,23 +156,26 @@ class SiteFooter extends StatelessWidget {
       child: ContentWidth(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 12,
-            spacing: 24,
-            children: [
-              Text(
-                '© ${DateTime.now().year} ${PortfolioContent.name} · '
-                'Designed and built with Flutter',
-                style: style,
-              ),
-              TextButton.icon(
-                onPressed: onBackToTop,
-                icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-                label: const Text('Back to top'),
-              ),
-            ],
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 12,
+              spacing: 24,
+              children: [
+                Text(
+                  '© ${DateTime.now().year} ${PortfolioContent.name} · '
+                  'Designed and built with Flutter',
+                  style: style,
+                ),
+                TextButton.icon(
+                  onPressed: onBackToTop,
+                  icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                  label: const Text('Back to top'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

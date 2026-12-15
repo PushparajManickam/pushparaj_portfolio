@@ -10,6 +10,7 @@ import '../widgets/buttons.dart';
 import '../widgets/hover_card.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
+import 'case_study_dialog.dart';
 
 /// Filterable grid of case-study cards.
 class ProjectsSection extends StatefulWidget {
@@ -135,73 +136,104 @@ class _ProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final hasActions = project.caseStudy != null || project.links.isNotEmpty;
     return HoverCard(
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // In an equal-height row a card can be taller than its content. The
+        // spare space goes above the actions so buttons line up across the
+        // row; with unbounded height there is none and nothing moves.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _ProjectArtwork(art: project.art),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(project.context.toUpperCase(),
-                    style: context.text.labelSmall?.copyWith(color: p.accent)),
-                const SizedBox(height: 10),
-                Semantics(
-                  header: true,
-                  child: Text(project.title, style: context.text.headlineSmall),
-                ),
-                const SizedBox(height: 10),
-                Text(project.summary, style: context.text.bodyMedium),
-                const SizedBox(height: 12),
-                Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ProjectArtwork(art: project.art),
+              Padding(
+                padding: EdgeInsets.fromLTRB(24, 24, 24, hasActions ? 0 : 24),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Icon(Icons.person_outline_rounded,
-                          size: 16, color: p.muted),
+                    Text(project.context.toUpperCase(),
+                        style:
+                            context.text.labelSmall?.copyWith(color: p.accent)),
+                    const SizedBox(height: 10),
+                    Semantics(
+                      header: true,
+                      child: Text(project.title,
+                          style: context.text.headlineSmall),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(project.role,
-                          style:
-                              context.text.bodySmall?.copyWith(color: p.text)),
+                    const SizedBox(height: 10),
+                    Text(project.summary, style: context.text.bodyMedium),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Icon(Icons.person_outline_rounded,
+                              size: 16, color: p.muted),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(project.role,
+                              style: context.text.bodySmall
+                                  ?.copyWith(color: p.text)),
+                        ),
+                      ],
                     ),
+                    if (project.outcomes.isNotEmpty) ...[
+                      const SizedBox(height: Space.md),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final m in project.outcomes)
+                          MetricBadge(m, compact: true),
+                      ]),
+                    ],
+                    const SizedBox(height: Space.md),
+                    TagWrap(project.stack),
                   ],
                 ),
-                if (project.outcomes.isNotEmpty) ...[
-                  const SizedBox(height: Space.md),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final m in project.outcomes)
-                      MetricBadge(m, compact: true),
-                  ]),
-                ],
-                const SizedBox(height: Space.md),
-                TagWrap(project.stack),
-                if (project.links.isNotEmpty) ...[
-                  const SizedBox(height: Space.sm),
-                  Wrap(children: [
-                    for (final link in project.links)
-                      ExternalLink(
-                        url: link.url,
-                        builder: (context, open) => TextButton.icon(
-                          onPressed: open,
-                          style: TextButton.styleFrom(
-                              foregroundColor: p.accent,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 12)),
-                          icon: _linkIcon(link.label),
-                          label: Text('${link.label}  ↗'),
-                        ),
-                      ),
-                  ]),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
+          if (hasActions)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, Space.md, 24, 18),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (project.caseStudy != null)
+                    OutlinedButton.icon(
+                      onPressed: () => showCaseStudy(context, project),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: p.accent,
+                        side:
+                            BorderSide(color: p.accent.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                      ),
+                      icon: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: const Text('Read case study'),
+                    ),
+                  for (final link in project.links)
+                    ExternalLink(
+                      url: link.url,
+                      builder: (context, open) => TextButton.icon(
+                        onPressed: open,
+                        style: TextButton.styleFrom(
+                            foregroundColor: p.accent,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 12)),
+                        icon: _linkIcon(link.label),
+                        label: Text('${link.label}  ↗'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

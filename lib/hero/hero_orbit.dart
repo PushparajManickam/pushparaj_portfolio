@@ -39,6 +39,28 @@ class _HeroOrbitState extends State<HeroOrbit>
   double _sinceStart = 0;
   List<TextPainter> _labels = const [];
   PortfolioPalette? _labelPalette;
+  double? _labelFontSize;
+
+  double get _fontSize => widget.size > 380 ? 13 : 11;
+
+  /// Lays the orbit labels out again when the palette or size class changes
+  /// (theme toggle, or a window resized across the compact threshold).
+  void _syncLabels() {
+    final palette = context.palette;
+    if (palette == _labelPalette && _fontSize == _labelFontSize) return;
+    _labelPalette = palette;
+    _labelFontSize = _fontSize;
+    _disposeLabels();
+    final style = context.text.labelMedium
+        ?.copyWith(color: palette.text, fontSize: _fontSize);
+    _labels = [
+      for (final label in PortfolioContent.orbitLabels)
+        TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+  }
 
   void _onTick(Duration elapsed) {
     _sinceStart = elapsed.inMicroseconds / 1e6;
@@ -59,26 +81,14 @@ class _HeroOrbitState extends State<HeroOrbit>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final palette = context.palette;
-    if (palette != _labelPalette) {
-      _labelPalette = palette;
-      _disposeLabels();
-      final style = context.text.labelMedium?.copyWith(
-          color: palette.text, fontSize: widget.size > 380 ? 13 : 11);
-      _labels = [
-        for (final label in PortfolioContent.orbitLabels)
-          TextPainter(
-            text: TextSpan(text: label, style: style),
-            textDirection: TextDirection.ltr,
-          )..layout(),
-      ];
-    }
+    _syncLabels();
     _syncTicker();
   }
 
   @override
   void didUpdateWidget(HeroOrbit oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncLabels();
     _syncTicker();
   }
 

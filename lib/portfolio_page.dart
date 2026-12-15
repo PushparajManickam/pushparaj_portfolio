@@ -89,8 +89,16 @@ class _PortfolioPageState extends State<PortfolioPage> {
   @override
   Widget build(BuildContext context) {
     final nav = _navHeight;
-    Widget anchor(PageSection s, Widget child) =>
-        KeyedSubtree(key: _keys[s], child: child);
+    // Each section is its own semantics container. Flutter positions semantic
+    // nodes relative to their nearest container, so while the page scrolls
+    // only these few section nodes move instead of every text node on the
+    // page — this is what keeps scrolling smooth with the accessibility tree
+    // enabled on the web.
+    Widget anchor(PageSection s, Widget child) => KeyedSubtree(
+          key: _keys[s],
+          child: Semantics(
+              container: true, explicitChildNodes: true, child: child),
+        );
 
     return Scaffold(
       body: Stack(children: [
@@ -98,10 +106,14 @@ class _PortfolioPageState extends State<PortfolioPage> {
           child: SingleChildScrollView(
             controller: _scroll,
             child: Column(children: [
-              HeroSection(
-                scroll: _scroll,
-                topInset: nav,
-                onViewWork: () => _goTo(PageSection.work),
+              Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: HeroSection(
+                  scroll: _scroll,
+                  topInset: nav,
+                  onViewWork: () => _goTo(PageSection.work),
+                ),
               ),
               anchor(PageSection.about, const AboutSection()),
               anchor(PageSection.experience, const ExperienceSection()),
@@ -109,7 +121,11 @@ class _PortfolioPageState extends State<PortfolioPage> {
               anchor(PageSection.skills, const SkillsSection()),
               anchor(PageSection.recognition, const AchievementsSection()),
               anchor(PageSection.contact, const ContactSection()),
-              SiteFooter(onBackToTop: _goHome),
+              Semantics(
+                container: true,
+                explicitChildNodes: true,
+                child: SiteFooter(onBackToTop: _goHome),
+              ),
             ]),
           ),
         ),

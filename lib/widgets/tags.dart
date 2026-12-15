@@ -36,11 +36,19 @@ class TagWrap extends StatelessWidget {
   const TagWrap(this.labels, {super.key});
   final List<String> labels;
 
+  // One semantics node for the whole list: a screen reader announces
+  // "Flutter, Dart, UPI" once instead of stopping on every tag, and Flutter
+  // Web has far fewer DOM nodes to move while the page scrolls.
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [for (final l in labels) Tag(l)],
+  Widget build(BuildContext context) => Semantics(
+        label: labels.join(', '),
+        container: true,
+        excludeSemantics: true,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final l in labels) Tag(l)],
+        ),
       );
 }
 

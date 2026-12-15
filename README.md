@@ -16,12 +16,17 @@ Flutter Web and deployed to GitHub Pages.
   active-section navigation and a scroll-progress bar.
 - All motion honours the OS "reduce motion" setting.
 - Sections: hero with impact metrics, about, experience timeline, filterable
-  case-study projects, skills, recognition, recruiter contact (copy email,
+  projects with long-form case studies (challenge → what I did → outcome) in
+  an accessible dialog, skills, recognition, recruiter contact (copy email,
   résumé, profiles).
 - Responsive at compact (<640), medium (<1024) and expanded widths.
 - Light and dark themes; follows the system setting, remembers the choice.
 - Accessibility: real headings and links in the web accessibility tree,
   skip-to-content, keyboard focus, readable contrast in both themes.
+- Performance, measured in real Chrome and Edge: 60 fps idle with the 3D hero
+  running; per-section semantics containers and paint-only motion transforms
+  keep scrolling cheap with the accessibility tree on (see
+  [`docs/PORTFOLIO_AUDIT.md`](docs/PORTFOLIO_AUDIT.md#8-pass-2--measured-in-real-browsers-december-2026)).
 - SEO: description, Open Graph/Twitter large-image card, JSON-LD `Person`,
   sitemap, crawlable `<noscript>` summary.
 - Fonts: Space Grotesk, Inter and JetBrains Mono as static, Latin-subset
@@ -34,7 +39,9 @@ All copy and career facts live in
 identity, hero text, impact metrics, roles, projects, skills, awards,
 certifications and education. Sections render whatever is listed; the
 certifications block stays hidden while its list is empty, and setting
-`availability` to `null` hides the hero status pill.
+`availability` to `null` hides the hero status pill. Give a project a
+`caseStudy` to add a "Read case study" button; its `decisions` list (key
+trade-offs) shows up in the dialog as soon as it has entries.
 
 ## Project structure
 
@@ -42,7 +49,7 @@ certifications block stays hidden while its list is empty, and setting
 lib/
 ├── content/      # Site copy and data models (single source of truth)
 ├── hero/         # 3D orbit scene (maths + painters) and hero widget
-├── motion/       # Scroll reveal, count-up
+├── motion/       # Scroll reveal, count-up, paint-only transform
 ├── navigation/   # Nav bar, section enum, mobile menu
 ├── sections/     # One widget per page section
 ├── theme/        # Tokens (palette, spacing, breakpoints, motion), ThemeData
@@ -50,8 +57,9 @@ lib/
 ├── app.dart
 ├── main.dart
 └── portfolio_page.dart   # Scroll shell, anchors, active-section tracking
-test/             # Layout at 3 widths, navigation, filter, clipboard,
-                  # motion smoke test; real fonts loaded via flutter_test_config
+test/             # Layout at 3 widths, navigation, filter, case study,
+                  # clipboard, motion smoke test, PaintTransform; real fonts
+                  # loaded via flutter_test_config
 web/              # index.html (SEO, JSON-LD, loader), social card, manifest
 docs/             # Audit and roadmap
 ```

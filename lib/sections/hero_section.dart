@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../content/portfolio_content.dart';
 import '../hero/hero_orbit.dart';
 import '../motion/count_up.dart';
+import '../motion/paint_transform.dart';
 import '../motion/reveal.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
@@ -63,7 +64,7 @@ class _HeroSectionState extends State<HeroSection> {
       builder: (context, child) {
         final offset = widget.scroll.hasClients ? widget.scroll.offset : 0.0;
         final parallax = Motion.reduced(context) ? 0.0 : offset * 0.22;
-        return Transform.translate(
+        return PaintTransform.translate(
           offset: Offset(0, parallax),
           child: HeroOrbit(
             size: orbitSize,
@@ -136,16 +137,15 @@ class _HeroCopy extends StatelessWidget {
         const SizedBox(height: Space.lg),
         Reveal(
           delay: const Duration(milliseconds: 80),
-          child: Wrap(spacing: 12, runSpacing: 4, children: [
-            for (final (i, part) in [
-              PortfolioContent.role,
-              PortfolioContent.location,
-            ].indexed)
-              Text(
-                '${i > 0 ? '·  ' : ''}${part.toUpperCase()}',
-                style: context.text.labelMedium?.copyWith(color: p.accent),
-              ),
-          ]),
+          child: Text(
+            context.windowSize.isCompact
+                ? '${PortfolioContent.role.toUpperCase()}\n'
+                    '${PortfolioContent.location.toUpperCase()}'
+                : '${PortfolioContent.role.toUpperCase()}  ·  '
+                    '${PortfolioContent.location.toUpperCase()}',
+            style: context.text.labelMedium
+                ?.copyWith(color: p.accent, height: 1.7),
+          ),
         ),
         const SizedBox(height: Space.md),
         Reveal(
@@ -488,14 +488,9 @@ class _HeroBackdrop extends StatelessWidget {
           ),
         );
 
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-        stops: [0, 0.7, 1],
-      ).createShader(rect),
+    // The bottom fade is a background-coloured gradient drawn on top, not a
+    // ShaderMask: a mask would cost a full-hero saveLayer on every frame.
+    return ExcludeSemantics(
       child: ClipRect(
         child: Stack(children: [
           Positioned.fill(
@@ -525,6 +520,21 @@ class _HeroBackdrop extends StatelessWidget {
               ]);
             },
           ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 260,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [p.background.withValues(alpha: 0), p.background],
+                ),
+              ),
+            ),
+          ),
         ]),
       ),
     );
@@ -539,27 +549,21 @@ class _DotGridPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const gap = 28.0;
     final paint = Paint()
-      ..color = color
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
-    final points = <Offset>[
-      for (var x = gap / 2; x < size.width; x += gap)
-        for (var y = gap / 2; y < size.height; y += gap) Offset(x, y),
-    ];
-    canvas.saveLayer(Offset.zero & size, Paint());
-    canvas.drawPoints(PointMode.points, points, paint);
-    // Fade the grid out toward the bottom so it never competes with content.
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x99000000), Color(0x00000000)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.restore();
+    // One draw per row, fading toward the bottom so the grid never competes
+    // with content (no saveLayer or mask needed).
+    for (var y = gap / 2; y < size.height; y += gap) {
+      final alpha = 0.6 * (1 - y / size.height);
+      if (alpha <= 0.02) break;
+      paint.color = color.withValues(alpha: alpha);
+      canvas.drawPoints(
+          PointMode.points,
+          [
+            for (var x = gap / 2; x < size.width; x += gap) Offset(x, y),
+          ],
+          paint);
+    }
   }
 
   @override

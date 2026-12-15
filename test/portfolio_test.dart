@@ -111,6 +111,34 @@ void main() {
     expect(find.text('Simpli Invest'), findsOneWidget);
   });
 
+  testWidgets('case study opens, shows the write-up and closes',
+      (tester) async {
+    await pumpPortfolio(tester, 1440);
+    final withStudy =
+        PortfolioContent.projects.where((p) => p.caseStudy != null).toList();
+    expect(withStudy, isNotEmpty);
+    expect(find.text('Read case study'), findsNWidgets(withStudy.length));
+
+    final project = withStudy.first;
+    await centre(tester, find.text('Read case study').first);
+    await tester.tap(find.text('Read case study').first);
+    await tester.pumpAndSettle();
+    expect(find.text(project.caseStudy!.challenge), findsOneWidget);
+    expect(find.text('WHAT I DID'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Close case study').last);
+    await tester.pumpAndSettle();
+    expect(find.text(project.caseStudy!.challenge), findsNothing);
+
+    // Escape also closes it.
+    await tester.tap(find.text('Read case study').first);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(project.caseStudy!.challenge), findsNothing);
+  });
+
   testWidgets('copy email puts the address on the clipboard', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

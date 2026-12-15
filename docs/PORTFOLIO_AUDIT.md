@@ -114,3 +114,105 @@ Each phase ends with `flutter analyze`, `flutter test` and a release web build.
 - **Certifications**: none on the resume; the section is data-driven and hidden while empty.
 - **Metrics** (35%, 25%, 40%, 1M+ users): taken from the public resume; confirm they are cleared to publish.
 - **Project screenshots**: employer apps are confidential, so cards use stylised device visuals; real Play Store screenshots of Push Portfolio can be dropped in.
+- **Case-study trade-offs**: `CaseStudy.decisions` is empty for every project because only the engineer knows the real trade-offs (e.g. why a given state-management or PSP-failover design). The dialog shows a "Key decisions" section as soon as it is filled in.
+- **"50L+" downloads**: the résumé's lakh notation; "5M+" reads more clearly to non-Indian recruiters.
+
+## 8. Pass 2 — measured in real browsers (December 2026)
+
+Pass 1 was checked with `flutter test` and golden screenshots only. Pass 2 drives
+the **release build** in real Chrome and Edge (puppeteer-core, GPU on: ANGLE /
+Intel Iris Xe D3D11), served under the production base path, and measures frame
+pacing with `requestAnimationFrame`: idle for 3 s, then a scroll through the page
+(mouse-wheel on desktop, real touch-swipe gestures on a 390×844 @3x phone).
+
+### Finding: scrolling was janky, and the cause was the accessibility tree
+
+Desktop scrolled at ~30 fps with ~50 frames over 33 ms. Instead of guessing, each
+suspect was switched off in its own build and measured twice:
+
+| Variant (desktop, 1440×900) | Scroll fps | Janky frames |
+|---|---|---|
+| Pass-1 build | 32 | 46–48 |
+| Links as plain buttons (no platform views) | 32 | 35–47 |
+| No hero backdrop | 31–32 | 41–45 |
+| No card shadows | 33 | 38–42 |
+| No 3D orbit | 32 | 38–44 |
+| No `SelectionArea` | 32–33 | 39–40 |
+| **Semantics not forced on** | **54–55** | **5–9** |
+| Everything above off | 56 | 3–4 |
+
+Only one factor mattered: `SemanticsBinding.ensureSemantics()`. Flutter Web mirrors
+the accessibility tree into DOM nodes, and scrolling the page re-sent geometry for
+every node on every frame. Url_launcher's `Link` platform views (13 on desktop)
+cost nothing measurable, so they stay: they give real `<a>` elements with
+middle-click, "open in new tab" and the URL in the status bar.
+
+### Fixes (keeping the accessibility tree on)
+
+1. **One semantics container per section** (`portfolio_page.dart`) with
+   `explicitChildNodes`: Flutter positions semantic nodes relative to their nearest
+   container, so while scrolling only ~8 section nodes move instead of every text
+   node. The DOM still carries all 14 headings and the full text.
+2. **Tag lists announce once** (`TagWrap`): one node reading "Flutter, Dart, UPI"
+   instead of one per chip — also a better screen-reader experience.
+3. **`PaintTransform`** (`lib/motion/paint_transform.dart`): reveal lift, orbit
+   parallax and card tilt move the child in paint and hit-testing only. The stock
+   `Transform` marked the whole subtree's semantics dirty on every frame. Semantics
+   resync when the transform settles back to identity. Unit-tested.
+4. **No full-hero `saveLayer`s**: the backdrop's `ShaderMask` fade and the dot
+   grid's `dstIn` mask were replaced by a background-coloured gradient and per-row
+   alpha. This is what took idle (orbit animating) to a steady 60 fps, and it
+   matters most on high-density phones.
+
+### Result (release build, same machine, two runs each)
+
+| Scenario | Pass 1 | Pass 2 |
+|---|---|---|
+| Desktop Chrome, idle | 49–55 fps | **60 fps** |
+| Desktop Chrome, wheel scroll | 30–32 fps, 44–52 janky | **43–45 fps, 22–23 janky** |
+| Phone 390×844 @3x, idle | 39–41 fps | **60 fps** |
+| Phone 390×844 @3x, touch scroll | 25–26 fps, 48–51 janky | **42–43 fps, 19–26 janky** |
+| Tablet 768, scroll | — | 45 fps |
+| Edge desktop, scroll (dark / light) | — | 42 / 43 fps |
+| Console errors / failed requests | 0 / 0 | 0 / 0 |
+
+Absolute numbers depend on hardware and power state. Re-run later on battery
+(Windows power throttling), again interleaved: pass 1 scrolled at 15–19 fps
+(idle 31–35) and pass 2 at 30–35 fps (idle at the frame cap) on both desktop and
+phone. The gain holds, and is larger on a constrained device.
+
+The remaining gap to ~55 fps is the price of keeping the accessibility tree on.
+Flutter's default is the opposite trade (semantics off until a screen reader
+presses a hidden "Enable accessibility" button). This site keeps it on so that
+screen readers work with no extra step and the text, headings and links are in
+the DOM for crawlers. To switch to the default, delete the `ensureSemantics()`
+call in `main.dart`.
+
+### Transfer (cold load, uncompressed as served locally)
+
+~4.2 MB: app 2.57 MB (`main.dart.js` 2.29 MB, fonts, portrait), CanvasKit 1.6 MB
+and Roboto 62 KB from Google's CDN (CanvasKit always loads Roboto as its fallback
+font). GitHub Pages serves gzip, so the app part is much smaller on the wire.
+
+### Wasm
+
+`flutter build web --wasm` is not adopted yet. GitHub Pages cannot send the
+COOP/COEP headers that multi-threaded skwasm needs, so it would run
+single-threaded; the measured bottleneck (semantics DOM work) is not
+Dart-execution bound, so the gain would be small for the deployment risk.
+Revisit if the site moves to a host that can set headers.
+
+### Content added in pass 2 — case studies
+
+Research on what hiring managers read (2–3 deep write-ups beat many thin cards;
+problem → approach → outcome; anonymised client work is fine) led to an optional
+`CaseStudy` on `Project`, opened from a "Read case study" button into an
+accessible dialog (Esc / close button / barrier, selectable text, instant under
+reduced motion). Three case studies — Simpli Invest, UPI AutoPay & UPI Lite,
+Multi-PSP UPI & PPI Wallet — use only facts from the résumé. Simpli Invest's
+stack no longer claims patterns the résumé doesn't attribute to it.
+
+Sources: underdog.io/blog/software-engineer-portfolio ·
+mentorcruise.com/blog/how-to-build-a-portfolio-that-gets-hiring-managers-to-care ·
+dice.com/career-advice/how-to-create-a-project-portfolio-that-will-actually-land-you-a-job ·
+docs.flutter.dev/platform-integration/web/wasm · pub.dev/packages/url_launcher_web/changelog

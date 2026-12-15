@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'paint_transform.dart';
 
 /// Fades and lifts [child] into place the first time it scrolls into view.
 ///
@@ -88,7 +89,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
         builder: (context, child) => Opacity(
           opacity: _progress.value,
           alwaysIncludeSemantics: true,
-          child: Transform.translate(
+          child: PaintTransform.translate(
             offset: Offset(0, (1 - _progress.value) * widget.offset),
             child: child,
           ),

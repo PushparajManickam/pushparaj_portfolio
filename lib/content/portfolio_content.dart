@@ -60,6 +60,7 @@ class Project {
     this.outcomes = const [],
     this.stack = const [],
     this.links = const [],
+    this.caseStudy,
   });
 
   final String title;
@@ -71,6 +72,31 @@ class Project {
   final List<Metric> outcomes;
   final List<String> stack;
   final List<ProjectLink> links;
+
+  /// Optional long-form write-up, opened from the project card.
+  final CaseStudy? caseStudy;
+}
+
+/// Problem → approach → outcome write-up for a project. Client work stays at
+/// a public level of detail.
+class CaseStudy {
+  const CaseStudy({
+    required this.challenge,
+    required this.approach,
+    required this.outcome,
+    this.decisions = const [],
+    this.recognition,
+  });
+
+  final String challenge;
+  final List<String> approach;
+  final String outcome;
+
+  /// Key technical decisions and their trade-offs. Rendered only when
+  /// non-empty — this is the strongest signal a reviewer looks for, so add
+  /// real ones here (e.g. why a failover strategy or state approach won).
+  final List<String> decisions;
+  final String? recognition;
 }
 
 /// A primary technology shown as a large tile.
@@ -246,7 +272,20 @@ abstract final class PortfolioContent {
         Metric('50L+', 'downloads'),
         Metric('4.3', 'Play Store rating'),
       ],
-      stack: ['Flutter', 'Dart', 'Clean Architecture', 'Repository pattern'],
+      stack: ['Flutter', 'Dart', 'Mutual funds', 'SIPs'],
+      caseStudy: CaseStudy(
+        challenge:
+            'Bring mutual-fund investing — investments, SIPs and portfolio '
+            'tracking — into a financial super-app already used by more than '
+            'a million people.',
+        approach: [
+          'Architected the Simpli Invest module and developed it in Flutter.',
+          'Built the core investing journeys: mutual-fund investments, SIP '
+              'management and portfolio tracking.',
+        ],
+        outcome: 'Shipped inside Aditya Birla Capital’s OneApp: 1M+ active '
+            'users, 50L+ downloads and a 4.3 rating on Google Play.',
+      ),
     ),
     Project(
       title: 'UPI AutoPay & UPI Lite',
@@ -263,6 +302,24 @@ abstract final class PortfolioContent {
         Metric('100%', 'NPCI compliance'),
       ],
       stack: ['Flutter', 'Dart', 'UPI', 'NPCI mandates'],
+      caseStudy: CaseStudy(
+        challenge: 'Recurring UPI payments have to follow NPCI’s mandate rules '
+            'exactly, and work across multiple banking providers.',
+        approach: [
+          'Delivered UPI AutoPay and recurring mandate journeys to NPCI '
+              'guidelines.',
+          'Implemented UPI Intent and Collect flows across multiple banking '
+              'providers.',
+          'Built real-time UPI Lite auto top-up and delegate payments.',
+          'Structured the payment modules on Clean Architecture and the '
+              'Repository pattern, improving maintainability by 40%.',
+        ],
+        outcome: '+35% recurring-payment adoption and +25% in-app payment '
+            'adoption, with 100% compliance to NPCI guidelines.',
+        recognition: 'Star Performer of the Quarter (Q2 2024) for UPI AutoPay '
+            'and BBPS integrations, and the ABCD EDGE Award (Sep 2024) for '
+            'UPI Lite auto top-up and delegate payments.',
+      ),
     ),
     Project(
       title: 'Multi-PSP UPI & PPI Wallet',
@@ -277,6 +334,20 @@ abstract final class PortfolioContent {
         Metric('3', 'UPI flows: Intent, Collect, Mandate'),
       ],
       stack: ['Flutter', 'Dart', 'UPI', 'PPI wallets'],
+      caseStudy: CaseStudy(
+        challenge: 'Keep UPI payments available even when one payment '
+            'service provider (PSP) fails.',
+        approach: [
+          'Integrated two PSPs — ICICI Bank and Axis Bank — with failover '
+              'between providers.',
+          'Implemented the complete UPI transaction lifecycle: Intent, '
+              'Collect and Mandate flows.',
+          'Added robust error handling and reconciliation logic.',
+          'Designed and integrated PPI wallet features: wallet loading, '
+              'balance management and transaction history.',
+        ],
+        outcome: 'High availability and failover across payment providers.',
+      ),
     ),
     Project(
       title: 'Automobile Commerce',
