@@ -3,9 +3,9 @@
     "short_name": "Pushparaj",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F7F8FA",
-    "theme_color": "#2B59C3",
-    "description": "Portfolio of Pushparaj Manickam, Senior Flutter Developer focused on fintech and UPI payments.",
+    "background_color": "#070B14",
+    "theme_color": "#5B95FF",
+    "description": "Portfolio of Pushparaj Manickam, Senior Flutter Engineer building payment-grade mobile apps.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

@@ -1,8 +1,42 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pushparaj_portfolio/app.dart';
+import 'package:pushparaj_portfolio/content/portfolio_content.dart';
 import 'package:pushparaj_portfolio/theme/theme_controller.dart';
+
+/// Pumps the app at [width]. Reduced motion (the default here) stops the
+/// endless hero animations so `pumpAndSettle` can settle.
+Future<void> pumpPortfolio(
+  WidgetTester tester,
+  double width, {
+  bool reduceMotion = true,
+}) async {
+  tester.view.physicalSize = Size(width, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  if (reduceMotion) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  await tester
+      .pumpWidget(PortfolioApp(themeController: ThemeController(prefs)));
+  if (reduceMotion) await tester.pumpAndSettle();
+}
+
+/// Scrolls [finder] to the middle of the viewport, clear of the floating nav.
+Future<void> centre(WidgetTester tester, Finder finder) async {
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
+
+const workTitle = 'Payments at scale, and tools for developers.';
 
 void main() {
   test('theme follows system initially and persists an explicit choice',
@@ -19,21 +53,17 @@ void main() {
 
   for (final width in [375.0, 768.0, 1440.0]) {
     testWidgets('layout and navigation at $width px', (tester) async {
-      tester.view.physicalSize = Size(width, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      await tester
-          .pumpWidget(PortfolioApp(themeController: ThemeController(prefs)));
-      await tester.pumpAndSettle();
+      await pumpPortfolio(tester, width);
       expect(tester.takeException(), isNull);
-      expect(find.text('Pushparaj Manickam'), findsOneWidget);
-      await tester.tap(find.text('View selected work'));
+      expect(find.text(PortfolioContent.lastName), findsOneWidget);
+
+      await centre(tester, find.text('View my work'));
+      await tester.tap(find.text('View my work'));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('Selected work')).dy, lessThan(180));
-      if (width < 1000) {
+      final workTop = tester.getTopLeft(find.text(workTitle)).dy;
+      expect(workTop, inInclusiveRange(0, 260));
+
+      if (width < 1180) {
         await tester.tap(find.byTooltip('Open navigation'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Contact').last);
@@ -41,13 +71,93 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, 'Contact'));
       }
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('Let’s talk mobile engineering.')).dy,
-          lessThan(900));
-      await tester.tap(find.byTooltip('Switch to dark theme'));
+      final contactTop =
+          tester.getTopLeft(find.text(PortfolioContent.contactTitle)).dy;
+      expect(contactTop, inInclusiveRange(0, 900));
+
+      final toDark = find.byTooltip('Switch to dark theme');
+      final toLight = find.byTooltip('Switch to light theme');
+      final startedLight = toDark.evaluate().isNotEmpty;
+      await tester.tap(startedLight ? toDark : toLight);
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Switch to light theme'), findsOneWidget);
+      expect(startedLight ? toLight : toDark, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
-}
 
+  testWidgets('every resume role and project is rendered', (tester) async {
+    await pumpPortfolio(tester, 1440);
+    for (final role in PortfolioContent.roles) {
+      expect(find.text(role.company), findsOneWidget);
+    }
+    for (final project in PortfolioContent.projects) {
+      expect(find.text(project.title), findsOneWidget);
+    }
+    for (final award in PortfolioContent.awards) {
+      expect(find.text(award.title), findsOneWidget);
+    }
+  });
+
+  testWidgets('project filter shows only the chosen category', (tester) async {
+    await pumpPortfolio(tester, 1440);
+    await centre(tester, find.text('Commerce'));
+    await tester.tap(find.text('Commerce'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automobile Commerce'), findsOneWidget);
+    expect(find.text('Simpli Invest'), findsNothing);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Simpli Invest'), findsOneWidget);
+  });
+
+  testWidgets('copy email puts the address on the clipboard', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await pumpPortfolio(tester, 1440);
+    final copy = find.text(PortfolioContent.email);
+    await centre(tester, copy);
+    await tester.tap(copy);
+    await tester.pump();
+    expect(copied, PortfolioContent.email);
+    expect(find.text('Email address copied'), findsOneWidget);
+  });
+
+  testWidgets('animated hero, hover tilt and scroll run without errors',
+      (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(900, 400));
+    await mouse.moveTo(const Offset(1100, 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -2500));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    // Hover a card deep in the page to exercise the 3D tilt.
+    await mouse.moveTo(const Offset(400, 450));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+
+    // Unmount so the hero tickers are disposed before the test ends.
+    await tester.pumpWidget(const SizedBox());
+  });
+}

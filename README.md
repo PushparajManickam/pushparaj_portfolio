@@ -8,32 +8,52 @@ Flutter Web and deployed to GitHub Pages.
 
 ## Features
 
-- Responsive layout for mobile, tablet, and desktop
-- Light and dark themes; follows the system setting on first visit and
-  remembers the visitor's choice
-- Sticky navigation with section links and a mobile menu
-- Accessible markup: real headings and links in the web accessibility tree,
-  visible keyboard focus, and reduced-motion support
-- Material typography with no additional font dependency
+- **3D hero, no dependencies:** a perspective-projected particle sphere with an
+  orbit of technology labels, drawn with `CustomPainter`. The portrait sits
+  between the back and front layers for real depth; it leans toward the
+  pointer and pauses when scrolled away.
+- Scroll-triggered reveals, parallax, count-up metrics, 3D hover-tilt cards,
+  active-section navigation and a scroll-progress bar.
+- All motion honours the OS "reduce motion" setting.
+- Sections: hero with impact metrics, about, experience timeline, filterable
+  case-study projects, skills, recognition, recruiter contact (copy email,
+  résumé, profiles).
+- Responsive at compact (<640), medium (<1024) and expanded widths.
+- Light and dark themes; follows the system setting, remembers the choice.
+- Accessibility: real headings and links in the web accessibility tree,
+  skip-to-content, keyboard focus, readable contrast in both themes.
+- SEO: description, Open Graph/Twitter large-image card, JSON-LD `Person`,
+  sitemap, crawlable `<noscript>` summary.
+- Fonts: Space Grotesk, Inter and JetBrains Mono as static, Latin-subset
+  files (~250 KB total, OFL licensed, see `assets/fonts/`).
 
 ## Editing content
 
-All copy lives in [`lib/content/portfolio_content.dart`](lib/content/portfolio_content.dart):
-profile, projects, roles, skill groups, awards, education, and links. Add or
-remove list items there; the sections render whatever is listed.
+All copy and career facts live in
+[`lib/content/portfolio_content.dart`](lib/content/portfolio_content.dart):
+identity, hero text, impact metrics, roles, projects, skills, awards,
+certifications and education. Sections render whatever is listed; the
+certifications block stays hidden while its list is empty, and setting
+`availability` to `null` hides the hero status pill.
 
 ## Project structure
 
 ```
 lib/
-├── content/     # Site copy and data models
-├── theme/       # Design tokens, ThemeData, theme persistence
-├── widgets/     # Shared layout and link components
+├── content/      # Site copy and data models (single source of truth)
+├── hero/         # 3D orbit scene (maths + painters) and hero widget
+├── motion/       # Scroll reveal, count-up
+├── navigation/   # Nav bar, section enum, mobile menu
+├── sections/     # One widget per page section
+├── theme/        # Tokens (palette, spacing, breakpoints, motion), ThemeData
+├── widgets/      # Buttons/links, hover card, tags, section shell, grid
 ├── app.dart
 ├── main.dart
-└── portfolio_page.dart
-test/            # Responsive layout, theme, and navigation widget tests
-web/             # index.html (metadata, loader), manifest, icons
+└── portfolio_page.dart   # Scroll shell, anchors, active-section tracking
+test/             # Layout at 3 widths, navigation, filter, clipboard,
+                  # motion smoke test; real fonts loaded via flutter_test_config
+web/              # index.html (SEO, JSON-LD, loader), social card, manifest
+docs/             # Audit and roadmap
 ```
 
 ## Development

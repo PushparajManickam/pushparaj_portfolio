@@ -1,349 +1,171 @@
 import 'package:flutter/material.dart';
-import 'content/portfolio_content.dart';
-import 'theme/theme_controller.dart';
-import 'widgets/portfolio_widgets.dart';
 
+import 'navigation/nav_bar.dart';
+import 'sections/about_section.dart';
+import 'sections/achievements_section.dart';
+import 'sections/contact_section.dart';
+import 'sections/experience_section.dart';
+import 'sections/hero_section.dart';
+import 'sections/projects_section.dart';
+import 'sections/skills_section.dart';
+import 'theme/theme_controller.dart';
+import 'theme/tokens.dart';
+
+/// Single-page shell: owns scrolling, section anchors and the active-section
+/// state; every section is its own widget under `sections/`.
 class PortfolioPage extends StatefulWidget {
   const PortfolioPage({super.key, required this.themeController});
   final ThemeController themeController;
+
   @override
   State<PortfolioPage> createState() => _PortfolioPageState();
 }
 
 class _PortfolioPageState extends State<PortfolioPage> {
-  final sections = {
-    for (final label in [
-      'Work',
-      'Experience',
-      'Skills',
-      'Recognition',
-      'About',
-      'Contact'
-    ])
-      label: GlobalKey()
-  };
+  final _scroll = ScrollController();
+  final _keys = {for (final s in PageSection.values) s: GlobalKey()};
+  final _active = ValueNotifier<PageSection?>(null);
+  final _scrolled = ValueNotifier(false);
 
-  void goTo(String name) {
-    final target = sections[name]?.currentContext;
-    if (target == null) return;
-    Scrollable.ensureVisible(target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic);
-  }
+  double get _navHeight => context.windowSize.isCompact ? 64 : 76;
 
-  Widget section(String name, String number, List<Widget> children) => Padding(
-        key: sections[name],
-        padding: const EdgeInsets.symmetric(vertical: 42),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SectionHeading(number, name == 'Work' ? 'Selected work' : name),
-          ...children,
-        ]),
-      );
-
-  Widget columns(List<Widget> children, double width) {
-    final count = width >= 760 ? 2 : 1;
-    return Wrap(spacing: 20, runSpacing: 20, children: [
-      for (final child in children)
-        SizedBox(width: (width - (count - 1) * 20) / count, child: child),
-    ]);
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
   }
 
   @override
+  void dispose() {
+    _scroll.dispose();
+    _active.dispose();
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    _scrolled.value = _scroll.offset > 8;
+    // Active = last section whose top has passed ~40% of the viewport.
+    final line = MediaQuery.sizeOf(context).height * 0.4;
+    PageSection? current;
+    for (final s in PageSection.values) {
+      final box = _keys[s]!.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached) continue;
+      if (box.localToGlobal(Offset.zero).dy <= line) current = s;
+    }
+    // At the very bottom the last section is always active.
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 4) {
+      current = PageSection.values.last;
+    }
+    _active.value = current;
+  }
+
+  Future<void> _animateTo(double offset) {
+    final target = offset.clamp(0.0, _scroll.position.maxScrollExtent);
+    if (Motion.reduced(context)) {
+      _scroll.jumpTo(target);
+      return Future.value();
+    }
+    final distance = (target - _scroll.offset).abs();
+    return _scroll.animateTo(
+      target,
+      duration: Duration(
+          milliseconds: (350 + distance * 0.12).clamp(350, 900).round()),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _goTo(PageSection section) {
+    final box =
+        _keys[section]!.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    _animateTo(_scroll.offset + top - _navHeight + 8);
+  }
+
+  void _goHome() => _animateTo(0);
+
+  @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final nav = _navHeight;
+    Widget anchor(PageSection s, Widget child) =>
+        KeyedSubtree(key: _keys[s], child: child);
+
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: TextButton(
-            onPressed: () => goTo('About'),
-            child: const Text('PM /',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-        actions: [
-          if (wide)
-            for (final name in ['Work', 'Experience', 'Skills', 'Contact'])
-              TextButton(onPressed: () => goTo(name), child: Text(name)),
-          IconButton(
-            tooltip: Theme.of(context).brightness == Brightness.dark
-                ? 'Switch to light theme'
-                : 'Switch to dark theme',
-            onPressed: () =>
-                widget.themeController.toggle(Theme.of(context).brightness),
-            icon: Icon(Theme.of(context).brightness == Brightness.dark
-                ? Icons.light_mode_outlined
-                : Icons.dark_mode_outlined),
-          ),
-          if (!wide)
-            PopupMenuButton<String>(
-              tooltip: 'Open navigation',
-              icon: const Icon(Icons.menu),
-              onSelected: goTo,
-              itemBuilder: (_) => [
-                for (final name in sections.keys)
-                  PopupMenuItem(value: name, child: Text(name))
-              ],
-            ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: SelectionArea(
-        child: SingleChildScrollView(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1160),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: wide ? 40 : 22),
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding:
-                              EdgeInsets.only(top: wide ? 72 : 36, bottom: 48),
-                          child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                    child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                      Text(
-                                          'CHENNAI, INDIA  /  5+ YEARS IN MOBILE',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              letterSpacing: 1.4,
-                                              fontWeight: FontWeight.w600,
-                                              color: colors.primary)),
-                                      const SizedBox(height: 24),
-                                      Semantics(
-                                          header: true,
-                                          child: Text(PortfolioContent.name,
-                                              style: TextStyle(
-                                                  fontSize: wide ? 52 : 38,
-                                                  height: 1.12,
-                                                  fontWeight: FontWeight.w700,
-                                                  letterSpacing: -1.5))),
-                                      const SizedBox(height: 18),
-                                      Text('Senior Flutter / Mobile Engineer',
-                                          style: TextStyle(
-                                              fontSize: wide ? 27 : 22,
-                                              color: colors.primary,
-                                              fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 20),
-                                      const Text(
-                                          'Building production mobile apps for fintech, UPI payments, digital banking and e-commerce. Currently a Senior Flutter Developer at Dexian.',
-                                          style: TextStyle(
-                                              fontSize: 18, height: 1.65)),
-                                      const SizedBox(height: 28),
-                                      Wrap(
-                                          spacing: 12,
-                                          runSpacing: 12,
-                                          children: [
-                                            FilledButton.icon(
-                                                onPressed: () => goTo('Work'),
-                                                label: const Text(
-                                                    'View selected work'),
-                                                icon: const Icon(
-                                                    Icons.arrow_downward,
-                                                    size: 18)),
-                                            const ExternalLink(
-                                                'Download resume',
-                                                PortfolioContent.resume,
-                                                outlined: true),
-                                          ]),
-                                      const SizedBox(height: 14),
-                                      const Wrap(spacing: 12, children: [
-                                        ExternalLink(
-                                            'GitHub', PortfolioContent.github),
-                                        ExternalLink('LinkedIn',
-                                            PortfolioContent.linkedin)
-                                      ]),
-                                    ])),
-                                if (wide) ...[
-                                  const SizedBox(width: 64),
-                                  ClipRRect(
-                                      borderRadius: BorderRadius.circular(24),
-                                      child: Image.asset(
-                                          'assets/images/profile_picture_0.png',
-                                          width: 248,
-                                          height: 300,
-                                          fit: BoxFit.cover,
-                                          semanticLabel:
-                                              'Portrait of Pushparaj Manickam')),
-                                ],
-                              ]),
-                        ),
-                        const Divider(),
-                        section('Work', '01', [
-                          const Padding(
-                              padding: EdgeInsets.only(bottom: 24),
-                              child: Text(
-                                  'Selected contributions across payments, commerce and the Flutter community. Employer work is described at a public, high level.',
-                                  style: TextStyle(fontSize: 16, height: 1.6))),
-                          columns([
-                            for (final item in PortfolioContent.projects)
-                              SurfaceCard(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                    Text(item.context,
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            letterSpacing: 1,
-                                            fontWeight: FontWeight.w600,
-                                            color: colors.primary)),
-                                    const SizedBox(height: 16),
-                                    Text(item.title,
-                                        style: const TextStyle(
-                                            fontSize: 23,
-                                            fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 14),
-                                    Text(item.description,
-                                        style: const TextStyle(
-                                            fontSize: 16, height: 1.6)),
-                                    const SizedBox(height: 20),
-                                    Wrap(spacing: 8, runSpacing: 8, children: [
-                                      for (final tag in item.tags)
-                                        Chip(
-                                            label: Text(tag),
-                                            visualDensity:
-                                                VisualDensity.compact)
-                                    ]),
-                                    if (item.url != null)
-                                      Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 12),
-                                          child: ExternalLink(
-                                              item.linkLabel!, item.url!)),
-                                  ]))
-                          ], width),
-                        ]),
-                        section('Experience', '02', [
-                          for (final role in PortfolioContent.roles) ...[
-                            Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 20),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(role.context,
-                                          style: TextStyle(
-                                              color: colors.primary,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 10),
-                                      Text(role.title,
-                                          style: const TextStyle(
-                                              fontSize: 23,
-                                              fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 10),
-                                      Text(role.description,
-                                          style: const TextStyle(
-                                              fontSize: 16, height: 1.6)),
-                                    ])),
-                            const Divider(),
-                          ],
-                        ]),
-                        section('Skills', '03', [
-                          columns([
-                            for (final entry in PortfolioContent.skills.entries)
-                              SurfaceCard(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                    Text(entry.key,
-                                        style: const TextStyle(
-                                            fontSize: 19,
-                                            fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 16),
-                                    Wrap(spacing: 8, runSpacing: 8, children: [
-                                      for (final skill in entry.value)
-                                        Chip(label: Text(skill))
-                                    ]),
-                                  ])),
-                          ], width)
-                        ]),
-                        section('Recognition', '04', [
-                          columns([
-                            const SurfaceCard(
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                  Icon(Icons.workspace_premium_outlined),
-                                  SizedBox(height: 18),
-                                  Text('Recognition',
-                                      style: TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w600)),
-                                  SizedBox(height: 16),
-                                  Text(
-                                      'Neurealm Star Performer\nQ2 2024\n\nABCD EDGE Award\nSeptember 2024',
-                                      style:
-                                          TextStyle(fontSize: 16, height: 1.6)),
-                                ])),
-                            const SurfaceCard(
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                  Icon(Icons.school_outlined),
-                                  SizedBox(height: 18),
-                                  Text('B.Tech · Information Technology',
-                                      style: TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w600)),
-                                  SizedBox(height: 16),
-                                  Text(
-                                      'University College of Engineering Villupuram\n2016–2020',
-                                      style:
-                                          TextStyle(fontSize: 16, height: 1.6)),
-                                ])),
-                          ], width)
-                        ]),
-                        section('About', '05', [
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: 800),
-                            child: Text(
-                                'I’m Pushparaj, a mobile engineer based in Chennai. Over 5+ years, I’ve worked on Flutter products across fintech, digital banking and e-commerce. My focus is on clear, maintainable app code and thoughtful mobile experiences. Outside my professional work, I share Flutter projects through my portfolio app and push_widgets package.',
-                                style: TextStyle(fontSize: 19, height: 1.7)),
-                          )
-                        ]),
-                        section('Contact', '06', [
-                          const Text('Let’s talk mobile engineering.',
-                              style: TextStyle(
-                                  fontSize: 30, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 16),
-                          const Text(
-                              'For engineering opportunities and professional conversations, reach me by email or LinkedIn.',
-                              style: TextStyle(fontSize: 17, height: 1.6)),
-                          const SizedBox(height: 22),
-                          const Wrap(spacing: 12, runSpacing: 12, children: [
-                            ExternalLink(
-                                'Email me', 'mailto:${PortfolioContent.email}',
-                                outlined: true),
-                            ExternalLink('LinkedIn', PortfolioContent.linkedin,
-                                outlined: true),
-                            ExternalLink('GitHub', PortfolioContent.github,
-                                outlined: true),
-                          ]),
-                        ]),
-                        const Divider(),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 28),
-                            child: Text(
-                                'Pushparaj Manickam / Built with Flutter',
-                                style: TextStyle(fontSize: 13))),
-                      ]);
-                }),
+      body: Stack(children: [
+        SelectionArea(
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: Column(children: [
+              HeroSection(
+                scroll: _scroll,
+                topInset: nav,
+                onViewWork: () => _goTo(PageSection.work),
               ),
+              anchor(PageSection.about, const AboutSection()),
+              anchor(PageSection.experience, const ExperienceSection()),
+              anchor(PageSection.work, const ProjectsSection()),
+              anchor(PageSection.skills, const SkillsSection()),
+              anchor(PageSection.recognition, const AchievementsSection()),
+              anchor(PageSection.contact, const ContactSection()),
+              SiteFooter(onBackToTop: _goHome),
+            ]),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: NavBar(
+            height: nav,
+            scroll: _scroll,
+            active: _active,
+            scrolled: _scrolled,
+            onSelect: _goTo,
+            onHome: _goHome,
+            themeController: widget.themeController,
+          ),
+        ),
+        _SkipToContent(onActivate: () => _goTo(PageSection.about)),
+      ]),
+    );
+  }
+}
+
+/// Keyboard-only "Skip to content" link: invisible until it receives focus,
+/// and the first stop in the tab order.
+class _SkipToContent extends StatefulWidget {
+  const _SkipToContent({required this.onActivate});
+  final VoidCallback onActivate;
+
+  @override
+  State<_SkipToContent> createState() => _SkipToContentState();
+}
+
+class _SkipToContentState extends State<_SkipToContent> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Positioned(
+      left: 12,
+      top: 12,
+      child: IgnorePointer(
+        ignoring: !_focused,
+        child: Opacity(
+          opacity: _focused ? 1 : 0,
+          child: Focus(
+            skipTraversal: true,
+            onFocusChange: (v) => setState(() => _focused = v),
+            child: FilledButton(
+              onPressed: widget.onActivate,
+              style: FilledButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: p.onAccent,
+              ),
+              child: const Text('Skip to content'),
             ),
           ),
         ),
@@ -351,4 +173,3 @@ class _PortfolioPageState extends State<PortfolioPage> {
     );
   }
 }
-
