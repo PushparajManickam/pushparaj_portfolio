@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../brand/brand_logo.dart';
 import '../content/portfolio_content.dart';
 import '../motion/reveal.dart';
 import '../theme/tokens.dart';
@@ -164,11 +165,17 @@ class SiteFooter extends StatelessWidget {
               runSpacing: 12,
               spacing: 24,
               children: [
-                Text(
-                  '© ${DateTime.now().year} ${PortfolioContent.name} · '
-                  'Designed and built with Flutter',
-                  style: style,
-                ),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const BrandMark(size: 28),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      '© ${DateTime.now().year} ${PortfolioContent.name} · '
+                      'Designed and built with Flutter',
+                      style: style,
+                    ),
+                  ),
+                ]),
                 TextButton.icon(
                   onPressed: onBackToTop,
                   icon: const Icon(Icons.arrow_upward_rounded, size: 16),

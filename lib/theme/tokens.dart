@@ -53,7 +53,27 @@ abstract final class Motion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 }
 
+/// Primitive lavender scale: the raw brand colours. Widgets use the semantic
+/// [PortfolioPalette] instead; reach for these only where a colour must stay
+/// the same in both themes (the logo, the HTML loader, exported icons).
+///
+/// [brand] (#E5D1FA) is the identity colour. It is 13.8:1 on [ink] but only
+/// 1.4:1 on white, so on light surfaces it is used for fills, borders and
+/// glows, never for text — [deep] carries text there.
+abstract final class Lavender {
+  static const mist = Color(0xFFFBF8FF);
+  static const haze = Color(0xFFF3ECFC);
+  static const brand = Color(0xFFE5D1FA);
+  static const pastel = Color(0xFFB793EC);
+  static const orchid = Color(0xFF8655D1);
+  static const deep = Color(0xFF6B3FB0);
+  static const plum = Color(0xFF2E1C4D);
+  static const ink = Color(0xFF0E0A18);
+}
+
 /// Brand colours, available as `context.palette`.
+///
+/// Text pairs are checked against WCAG AA in `test/palette_test.dart`.
 @immutable
 class PortfolioPalette extends ThemeExtension<PortfolioPalette> {
   const PortfolioPalette({
@@ -94,32 +114,35 @@ class PortfolioPalette extends ThemeExtension<PortfolioPalette> {
         end: Alignment.bottomRight,
       );
 
+  /// Night lavender: the brand colour itself is the accent.
   static const dark = PortfolioPalette(
-    background: Color(0xFF070B14),
-    surface: Color(0xFF0D1320),
-    surfaceRaised: Color(0xFF131B2C),
-    border: Color(0xFF1E293B),
-    text: Color(0xFFE6EBF4),
-    muted: Color(0xFF94A3B8),
-    accent: Color(0xFF5B95FF),
-    accent2: Color(0xFF22D3EE),
-    accent3: Color(0xFFA78BFA),
-    onAccent: Color(0xFF04111F),
-    success: Color(0xFF34D399),
+    background: Lavender.ink,
+    surface: Color(0xFF161021),
+    surfaceRaised: Color(0xFF1D162D),
+    border: Color(0xFF2C2342),
+    text: Color(0xFFF4EEFC),
+    muted: Color(0xFFB6A9CC),
+    accent: Lavender.brand,
+    accent2: Lavender.pastel,
+    accent3: Color(0xFF9466DB),
+    onAccent: Color(0xFF1C1230),
+    success: Color(0xFF7FE0B8),
   );
 
+  /// Day lavender: the brand colour tints surfaces and borders, and the deep
+  /// lavender carries text.
   static const light = PortfolioPalette(
-    background: Color(0xFFF6F8FC),
+    background: Lavender.mist,
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFF0F4FA),
-    border: Color(0xFFE2E8F0),
-    text: Color(0xFF0B1220),
-    muted: Color(0xFF475569),
-    accent: Color(0xFF2456D6),
-    accent2: Color(0xFF0891B2),
-    accent3: Color(0xFF7C3AED),
+    surfaceRaised: Lavender.haze,
+    border: Lavender.brand,
+    text: Color(0xFF1A1027),
+    muted: Color(0xFF5B4F70),
+    accent: Lavender.deep,
+    accent2: Lavender.orchid,
+    accent3: Lavender.pastel,
     onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF15803D),
+    success: Color(0xFF1E7A52),
   );
 
   @override

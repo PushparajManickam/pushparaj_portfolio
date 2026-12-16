@@ -136,6 +136,9 @@ abstract final class PortfolioContent {
   static const role = 'Senior Flutter Engineer';
   static const location = 'Chennai, India';
 
+  /// Line under the name in the logo lockup.
+  static const brandTagline = 'Senior Mobile Software Engineer · Flutter';
+
   /// Shown as a status pill in the hero. Set to null to hide it.
   // ignore: unnecessary_nullable_for_final_variable_declarations
   static const String? availability = 'Open to senior Flutter roles';

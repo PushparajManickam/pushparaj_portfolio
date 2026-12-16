@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../brand/brand_logo.dart';
 import '../content/portfolio_content.dart';
 import '../theme/theme_controller.dart';
 import '../theme/tokens.dart';
@@ -184,7 +185,6 @@ class _Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     return Semantics(
       label: '${PortfolioContent.name}, back to top',
       button: true,
@@ -195,23 +195,7 @@ class _Logo extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                gradient: p.accentGradient,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'PM',
-                style: context.text.titleMedium?.copyWith(
-                  fontFamily: Fonts.display,
-                  fontWeight: FontWeight.w700,
-                  color: p.onAccent,
-                ),
-              ),
-            ),
+            const BrandMark(size: 38, intro: true),
             const SizedBox(width: 12),
             Text(
               PortfolioContent.firstName,
