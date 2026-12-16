@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../content/portfolio_content.dart';
+import '../motion/paint_transform.dart';
 import '../motion/reveal.dart';
+import '../skills/skill_sphere.dart';
+import '../skills/sphere_model.dart';
 import '../theme/tokens.dart';
 import '../widgets/hover_card.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
 
-/// Core languages as large tiles, then grouped capabilities. Deliberately no
+/// Core languages as large tiles, then the grouped capabilities on a
+/// draggable 3D sphere beside an accessible group list. Deliberately no
 /// percentage bars: they carry no information for a reviewer.
 class SkillsSection extends StatelessWidget {
   const SkillsSection({super.key});
@@ -25,7 +29,7 @@ class SkillsSection extends StatelessWidget {
         _ => Icon(Icons.code_rounded, color: color, size: 26),
       };
 
-  static const _groupIcons = {
+  static const groupIcons = {
     'State & architecture': Icons.account_tree_outlined,
     'Platforms & UI': Icons.devices_rounded,
     'APIs & cloud': Icons.cloud_outlined,
@@ -43,7 +47,6 @@ class SkillsSection extends StatelessWidget {
       WindowSize.medium => 3,
       WindowSize.compact => 2,
     };
-    final groupColumns = window.isExpanded ? 3 : (window.isCompact ? 1 : 2);
 
     return SectionShell(
       index: 5,
@@ -79,39 +82,235 @@ class SkillsSection extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 20),
-        ResponsiveGrid(
-          columns: groupColumns,
-          equalHeight: true,
-          children: [
-            for (final (i, entry)
-                in PortfolioContent.skillGroups.entries.indexed)
-              Reveal(
-                delay: Duration(milliseconds: 60 * (i % groupColumns)),
-                child: HoverCard(
-                  maxTilt: 0.04,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Icon(_groupIcons[entry.key] ?? Icons.code_rounded,
-                            color: p.accent, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child:
-                              Text(entry.key, style: context.text.titleMedium),
-                        ),
-                      ]),
-                      const SizedBox(height: Space.md),
-                      TagWrap(entry.value),
-                    ],
+        SizedBox(height: context.fluid(28, 48)),
+        const _SkillExplorer(),
+      ]),
+    );
+  }
+}
+
+/// The sphere and the group list, kept in step: choosing a group turns its
+/// cluster to the front, and a cluster dragged to the front becomes the
+/// chosen group.
+class _SkillExplorer extends StatefulWidget {
+  const _SkillExplorer();
+
+  @override
+  State<_SkillExplorer> createState() => _SkillExplorerState();
+}
+
+class _SkillExplorerState extends State<_SkillExplorer> {
+  final _model = SphereModel(PortfolioContent.skillGroups);
+  int _selected = 0;
+
+  void _select(int g) => setState(() => _selected = g);
+
+  @override
+  Widget build(BuildContext context) {
+    final window = context.windowSize;
+    final sphere = Reveal(
+      duration: const Duration(milliseconds: 900),
+      builder: (context, t, _) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        alwaysIncludeSemantics: true,
+        child: PaintTransform.translate(
+          offset: Offset(0, (1 - Motion.emphasized.transform(t)) * 28),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: SkillSphere(
+              model: _model,
+              selected: _selected,
+              onSelect: _select,
+              intro: t > 0,
+            ),
+          ),
+        ),
+      ),
+      child: const SizedBox.shrink(),
+    );
+    final panel = Reveal(
+      delay: const Duration(milliseconds: 120),
+      child: _GroupPanel(selected: _selected, onSelect: _select),
+    );
+
+    if (window.isExpanded) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(flex: 11, child: sphere),
+          const SizedBox(width: Space.xl),
+          Expanded(flex: 9, child: panel),
+        ],
+      );
+    }
+    return Column(children: [
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: window.isCompact ? 380 : 520),
+        child: sphere,
+      ),
+      const SizedBox(height: Space.lg),
+      panel,
+    ]);
+  }
+}
+
+/// Group buttons and the chosen group's skills, as real, selectable text.
+class _GroupPanel extends StatelessWidget {
+  const _GroupPanel({required this.selected, required this.onSelect});
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final groups = PortfolioContent.skillGroups.entries.toList();
+    final current = groups[selected];
+    final compact = context.windowSize.isCompact;
+
+    final buttons = compact
+        ? Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (i, g) in groups.indexed)
+                _GroupButton(
+                  label: g.key,
+                  count: g.value.length,
+                  icon: SkillsSection.groupIcons[g.key] ?? Icons.code_rounded,
+                  selected: i == selected,
+                  pill: true,
+                  onTap: () => onSelect(i),
+                ),
+            ],
+          )
+        : Column(
+            children: [
+              for (final (i, g) in groups.indexed)
+                _GroupButton(
+                  label: g.key,
+                  count: g.value.length,
+                  icon: SkillsSection.groupIcons[g.key] ?? Icons.code_rounded,
+                  selected: i == selected,
+                  onTap: () => onSelect(i),
+                ),
+            ],
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        buttons,
+        const SizedBox(height: Space.lg),
+        AnimatedSwitcher(
+          duration: Motion.reduced(context) ? Duration.zero : Motion.medium,
+          switchInCurve: Curves.easeOut,
+          switchOutCurve: Curves.easeIn,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topLeft,
+            children: [...previous, if (current != null) current],
+          ),
+          child: Container(
+            key: ValueKey(selected),
+            width: double.infinity,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(Radii.lg),
+              border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${current.key} · ${current.value.length} skills',
+                    style: context.text.labelMedium?.copyWith(color: p.accent),
                   ),
                 ),
-              ),
-          ],
+                const SizedBox(height: Space.md),
+                TagWrap(current.value),
+              ],
+            ),
+          ),
         ),
-      ]),
+      ],
+    );
+  }
+}
+
+class _GroupButton extends StatelessWidget {
+  const _GroupButton({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.pill = false,
+  });
+
+  final String label;
+  final int count;
+  final IconData icon;
+  final bool selected;
+  final bool pill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final radius = pill ? Radii.pill : BorderRadius.circular(Radii.md);
+    final fg = selected ? p.text : p.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label, $count skills',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: AnimatedContainer(
+            duration: Motion.medium,
+            curve: Curves.easeOut,
+            padding: pill
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9)
+                : const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            margin: pill ? null : const EdgeInsets.only(bottom: 6),
+            decoration: BoxDecoration(
+              color: selected ? p.accent.withValues(alpha: 0.12) : null,
+              borderRadius: radius,
+              border: Border.all(
+                color: selected
+                    ? p.accent.withValues(alpha: 0.5)
+                    : (pill ? p.border : Colors.transparent),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: pill ? MainAxisSize.min : MainAxisSize.max,
+              children: [
+                Icon(icon, size: 18, color: selected ? p.accent : p.muted),
+                const SizedBox(width: 12),
+                if (pill)
+                  Text(label,
+                      style: context.text.labelLarge?.copyWith(color: fg))
+                else
+                  Expanded(
+                    child: Text(label,
+                        style: context.text.titleMedium?.copyWith(color: fg)),
+                  ),
+                if (!pill)
+                  Text(
+                    count.toString().padLeft(2, '0'),
+                    style: context.text.labelMedium
+                        ?.copyWith(color: selected ? p.accent : p.muted),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

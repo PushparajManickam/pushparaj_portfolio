@@ -222,6 +222,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('choosing a skill group shows its skills', (tester) async {
+    await pumpPortfolio(tester, 1440);
+    final groups = PortfolioContent.skillGroups.entries.toList();
+    final payments = groups.indexWhere((g) => g.key == 'Payments');
+    final label = find.bySemanticsLabel(
+        '${groups[payments].key}, ${groups[payments].value.length} skills');
+    await centre(tester, label);
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(find.text('Payments · ${groups[payments].value.length} skills'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel(groups[payments].value.join(', ')),
+        findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse,
+        reason: 'reduced motion: the sphere jumps, never coasts');
+  });
+
+  testWidgets('skill sphere turns on drag, coasts, then rests', (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    final sphere = find.bySemanticsLabel(RegExp('^Skill sphere'));
+    await Scrollable.ensureVisible(tester.element(sphere), alignment: 0.5);
+    // Frames at 60 fps: the sphere caps each step, as browsers can stall.
+    Future<void> run(Duration d) async {
+      for (var i = 0; i < d.inMilliseconds ~/ 16; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await run(const Duration(seconds: 4));
+    expect(tester.hasRunningAnimations, isFalse, reason: 'intro spin ends');
+
+    final mouse = await tester.startGesture(tester.getCenter(sphere),
+        kind: PointerDeviceKind.mouse);
+    for (var i = 0; i < 8; i++) {
+      await mouse.moveBy(const Offset(30, 6));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await mouse.up();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.hasRunningAnimations, isTrue, reason: 'coasting');
+    await run(const Duration(seconds: 5));
+    expect(tester.hasRunningAnimations, isFalse, reason: 'at rest');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('impact numbers count up when the strip comes into view',
       (tester) async {
     // On a short window the impact strip starts below the fold.
