@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -8,6 +6,7 @@ import '../motion/reveal.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import '../widgets/hover_card.dart';
+import '../widgets/project_artwork.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
 import 'case_study_dialog.dart';
@@ -149,7 +148,7 @@ class _ProjectCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _ProjectArtwork(art: project.art),
+              ProjectArtwork(art: project.art),
               Padding(
                 padding: EdgeInsets.fromLTRB(24, 24, 24, hasActions ? 0 : 24),
                 child: Column(
@@ -207,7 +206,8 @@ class _ProjectCard extends StatelessWidget {
                 children: [
                   if (project.caseStudy != null)
                     OutlinedButton.icon(
-                      onPressed: () => showCaseStudy(context, project),
+                      onPressed: () => showCaseStudy(context, project,
+                          from: _rectOf(context)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: p.accent,
                         side:
@@ -239,6 +239,13 @@ class _ProjectCard extends StatelessWidget {
     );
   }
 
+  /// The card's rect on screen, for the case study to grow out of.
+  static Rect? _rectOf(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   Widget _linkIcon(String label) => FaIcon(
         switch (label) {
           'Google Play' => FontAwesomeIcons.googlePlay,
@@ -247,102 +254,4 @@ class _ProjectCard extends StatelessWidget {
         },
         size: 15,
       );
-}
-
-/// Generated header art per project: gradient field, dot pattern and a glyph
-/// inside a stylised device or tile.
-class _ProjectArtwork extends StatelessWidget {
-  const _ProjectArtwork({required this.art});
-  final ProjectArt art;
-
-  static const _icons = {
-    ProjectArt.invest: Icons.candlestick_chart_rounded,
-    ProjectArt.autopay: Icons.autorenew_rounded,
-    ProjectArt.wallet: Icons.account_balance_wallet_rounded,
-    ProjectArt.car: Icons.directions_car_filled_rounded,
-    ProjectArt.phone: Icons.phone_android_rounded,
-    ProjectArt.widgets: Icons.widgets_rounded,
-    ProjectArt.web: Icons.language_rounded,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final hue = [p.accent, p.accent3, p.accent2][art.index % 3];
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 150,
-        width: double.infinity,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                hue.withValues(alpha: 0.28),
-                p.surfaceRaised,
-              ],
-            ),
-          ),
-          child: CustomPaint(
-            painter: _ArtPainter(seed: art.index, color: hue, line: p.border),
-            child: Center(
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: p.surface.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: hue.withValues(alpha: 0.5)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: hue.withValues(alpha: 0.35), blurRadius: 30),
-                  ],
-                ),
-                child: Icon(_icons[art], size: 30, color: hue),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArtPainter extends CustomPainter {
-  _ArtPainter({required this.seed, required this.color, required this.line});
-  final int seed;
-  final Color color;
-  final Color line;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rnd = math.Random(seed * 7919);
-    // Concentric rings behind the glyph.
-    final c = size.center(Offset.zero);
-    for (var i = 1; i <= 4; i++) {
-      canvas.drawCircle(
-        c,
-        30.0 + i * 26,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = color.withValues(alpha: 0.22 - i * 0.04),
-      );
-    }
-    // A few "nodes" on the rings, deterministic per project.
-    for (var i = 0; i < 6; i++) {
-      final ring = 30.0 + (1 + rnd.nextInt(4)) * 26;
-      final a = rnd.nextDouble() * math.pi * 2;
-      canvas.drawCircle(
-        c + Offset(math.cos(a) * ring, math.sin(a) * ring),
-        2.5,
-        Paint()..color = color.withValues(alpha: 0.7),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ArtPainter old) =>
-      old.seed != seed || old.color != color || old.line != line;
 }

@@ -95,21 +95,48 @@ class _HoverCardState extends State<HoverCard> {
         tween: Tween(end: pointer),
         duration: Motion.medium,
         curve: Curves.easeOut,
-        builder: (context, tilt, child) => PaintTransform(
-          // At rest the card is flat: pass a true identity so PaintTransform
-          // refreshes semantics. Otherwise perspective + lift, then rotate
-          // toward the pointer.
-          transform: tilt == Offset.zero && !(hovered && animate)
-              ? Matrix4.identity()
-              : (Matrix4.identity()
-                ..setEntry(3, 2, 0.0011)
-                ..setEntry(1, 3, hovered && animate ? -4 : 0)
-                ..rotateX(-tilt.dy * widget.maxTilt)
-                ..rotateY(tilt.dx * widget.maxTilt)),
-          child: child,
+        builder: (context, tilt, child) => HoverTilt(
+          tilt: tilt,
+          hovered: hovered && animate,
+          child: PaintTransform(
+            // At rest the card is flat: pass a true identity so PaintTransform
+            // refreshes semantics. Otherwise perspective + lift, then rotate
+            // toward the pointer.
+            transform: tilt == Offset.zero && !(hovered && animate)
+                ? Matrix4.identity()
+                : (Matrix4.identity()
+                  ..setEntry(3, 2, 0.0011)
+                  ..setEntry(1, 3, hovered && animate ? -4 : 0)
+                  ..rotateX(-tilt.dy * widget.maxTilt)
+                  ..rotateY(tilt.dx * widget.maxTilt)),
+            child: child,
+          ),
         ),
         child: card,
       ),
     );
   }
+}
+
+/// The eased tilt of the enclosing [HoverCard], for content that adds its
+/// own depth — layers that shift by different amounts, a glare that tracks
+/// the pointer. Zero when not hovered or under reduced motion.
+class HoverTilt extends InheritedWidget {
+  const HoverTilt({
+    super.key,
+    required this.tilt,
+    required this.hovered,
+    required super.child,
+  });
+
+  /// Pointer position over the card, -1..1 on both axes, eased.
+  final Offset tilt;
+  final bool hovered;
+
+  static HoverTilt? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HoverTilt>();
+
+  @override
+  bool updateShouldNotify(HoverTilt old) =>
+      old.tilt != tilt || old.hovered != hovered;
 }

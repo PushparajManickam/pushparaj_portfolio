@@ -6,6 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pushparaj_portfolio/app.dart';
 import 'package:pushparaj_portfolio/content/portfolio_content.dart';
 import 'package:pushparaj_portfolio/theme/theme_controller.dart';
+import 'package:pushparaj_portfolio/sections/case_study_dialog.dart';
+import 'package:pushparaj_portfolio/theme/portfolio_theme.dart';
+import 'package:pushparaj_portfolio/widgets/hover_card.dart';
+import 'package:pushparaj_portfolio/widgets/project_artwork.dart';
 import 'package:pushparaj_portfolio/widgets/tags.dart';
 
 /// Pumps the app at [width]. Reduced motion (the default here) stops the
@@ -142,6 +146,79 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text(project.caseStudy!.challenge), findsNothing);
+  });
+
+  testWidgets('case study grows out of its card and shrinks back',
+      (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    final button = find.text('Read case study').first;
+    await centre(tester, button);
+    await tester.pump(const Duration(seconds: 2));
+    final card = tester.getRect(
+        find.ancestor(of: button, matching: find.byType(HoverCard)).first);
+
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    // Mid-flight: a surface carrying the card's art, larger than the card
+    // and smaller than the panel.
+    final flying = find.descendant(
+        of: find.byType(OverflowBox), matching: find.byType(ProjectArtwork));
+    expect(flying, findsOneWidget);
+    final mid = tester.getRect(flying);
+    expect(mid.width, greaterThan(card.width + 1));
+    expect(mid.width, lessThan(760));
+    expect(mid.height, lessThanOrEqualTo(220), reason: 'art stays a header');
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.hasRunningAnimations, isFalse);
+    // At rest the panel's own art sits at its top, full width.
+    final panel = caseStudyPanelRect(
+        tester.view.physicalSize / tester.view.devicePixelRatio);
+    final art = find.descendant(
+        of: find.byType(SingleChildScrollView).last,
+        matching: find.byType(ProjectArtwork));
+    expect(tester.getRect(art).topLeft, panel.topLeft);
+    expect(tester.getRect(art).width, panel.width);
+
+    // Reading progress follows the panel's scroll.
+    FractionallySizedBox bar() =>
+        tester.widget(find.byKey(const ValueKey('reading-progress')));
+    expect(bar().widthFactor, 0);
+    await tester.drag(
+        find.byType(SingleChildScrollView).last, const Offset(0, -300));
+    await tester.pump();
+    expect(bar().widthFactor, greaterThan(0));
+
+    await tester.tap(find.byTooltip('Close case study').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(flying, findsOneWidget, reason: 'shrinks back into the card');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(flying, findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('project art renders every kind, flat and tilted',
+      (tester) async {
+    for (final tilt in [Offset.zero, const Offset(0.8, -0.6)]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: portfolioTheme(Brightness.dark),
+        home: Scaffold(
+          body: HoverTilt(
+            tilt: tilt,
+            hovered: tilt != Offset.zero,
+            child: ListView(children: [
+              for (final art in ProjectArt.values)
+                ProjectArtwork(art: art, height: art.index.isEven ? 150 : 220),
+            ]),
+          ),
+        ),
+      ));
+      expect(find.byType(ProjectArtwork), findsWidgets);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('copy email puts the address on the clipboard', (tester) async {
