@@ -15,7 +15,7 @@ enum PageSection {
   experience('Experience'),
   work('Work'),
   skills('Skills'),
-  recognition('Recognition'),
+  journey('Journey'),
   contact('Contact');
 
   const PageSection(this.label);

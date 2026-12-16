@@ -4,10 +4,12 @@ import '../content/portfolio_content.dart';
 import '../motion/reveal.dart';
 import '../theme/tokens.dart';
 import '../widgets/hover_card.dart';
+import '../widgets/scroll_rail.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
 
-/// Career timeline: a gradient rail with one node per role.
+/// Career timeline: a rail that draws itself down the page as the reader
+/// scrolls, lighting each role's node as it arrives.
 class ExperienceSection extends StatelessWidget {
   const ExperienceSection({super.key});
 
@@ -22,94 +24,44 @@ class ExperienceSection extends StatelessWidget {
           'one of India’s largest financial groups.',
       child: Column(children: [
         for (final (i, role) in roles.indexed)
-          _TimelineEntry(role: role, isLast: i == roles.length - 1),
+          _TimelineEntry(
+            role: role,
+            isFirst: i == 0,
+            isLast: i == roles.length - 1,
+          ),
       ]),
     );
   }
 }
 
 class _TimelineEntry extends StatelessWidget {
-  const _TimelineEntry({required this.role, required this.isLast});
+  const _TimelineEntry({
+    required this.role,
+    required this.isFirst,
+    required this.isLast,
+  });
   final Role role;
-  final bool isLast;
+  final bool isFirst, isLast;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final compact = context.windowSize.isCompact;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: compact ? 22 : 40,
-            child: Column(children: [
-              const SizedBox(height: 30),
-              _Node(current: role.current),
-              Expanded(
-                child: Container(
-                  width: 2,
-                  margin: const EdgeInsets.only(top: 6),
-                  decoration: BoxDecoration(
-                    gradient: isLast
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [p.border, p.border.withValues(alpha: 0)],
-                          )
-                        : LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              p.accent.withValues(alpha: 0.6),
-                              p.border,
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-            ]),
+    return RailSegment(
+      first: isFirst,
+      last: isLast,
+      current: role.current,
+      nodeTop: 38,
+      width: compact ? 22 : 40,
+      gap: compact ? 10 : 16,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: isLast ? 0 : 24),
+        child: Reveal(
+          child: HoverCard(
+            maxTilt: 0.025,
+            padding: EdgeInsets.all(compact ? 20 : 28),
+            child: _RoleBody(role: role),
           ),
-          SizedBox(width: compact ? 10 : 16),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 24),
-              child: Reveal(
-                child: HoverCard(
-                  maxTilt: 0.025,
-                  padding: EdgeInsets.all(compact ? 20 : 28),
-                  child: _RoleBody(role: role),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Node extends StatelessWidget {
-  const _Node({required this.current});
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: current ? p.accentGradient : null,
-        color: current ? null : p.background,
-        border: current ? null : Border.all(color: p.accent, width: 2),
-        boxShadow: current
-            ? [
-                BoxShadow(
-                    color: p.accent.withValues(alpha: 0.6), blurRadius: 14)
-              ]
-            : null,
+        ),
       ),
     );
   }

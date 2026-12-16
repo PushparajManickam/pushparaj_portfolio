@@ -121,7 +121,8 @@ class _SkillExplorerState extends State<_SkillExplorer> {
               model: _model,
               selected: _selected,
               onSelect: _select,
-              intro: t > 0,
+              // Only a reveal the reader watches plays the intro spin.
+              intro: t > 0 && t < 1,
             ),
           ),
         ),

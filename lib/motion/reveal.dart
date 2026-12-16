@@ -83,7 +83,12 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !box.hasSize) return;
     final top = box.localToGlobal(Offset.zero).dy;
-    if (top < MediaQuery.sizeOf(context).height * 0.92) {
+    if (top + box.size.height < 0) {
+      // Jumped past (a nav link, a fast fling): show it as it is, without
+      // spending frames animating something nobody can see.
+      _detach();
+      _controller.value = 1;
+    } else if (top < MediaQuery.sizeOf(context).height * 0.92) {
       _detach();
       _controller.forward();
     }

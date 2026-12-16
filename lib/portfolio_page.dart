@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'ambient/ambient_background.dart';
 import 'navigation/nav_bar.dart';
 import 'sections/about_section.dart';
-import 'sections/achievements_section.dart';
 import 'sections/contact_section.dart';
 import 'sections/experience_section.dart';
 import 'sections/expertise_section.dart';
 import 'sections/hero_section.dart';
+import 'sections/journey_section.dart';
 import 'sections/projects_section.dart';
 import 'sections/skills_section.dart';
 import 'theme/theme_controller.dart';
@@ -139,7 +139,7 @@ class _PortfolioPageState extends State<PortfolioPage> {
                 const SectionSeam(),
                 anchor(PageSection.skills, const SkillsSection()),
                 const SectionSeam(),
-                anchor(PageSection.recognition, const AchievementsSection()),
+                anchor(PageSection.journey, const JourneySection()),
                 const SectionSeam(),
                 anchor(PageSection.contact, const ContactSection()),
                 Semantics(

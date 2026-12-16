@@ -268,6 +268,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final width in [1440.0, 375.0]) {
+    testWidgets('every career milestone is shown at $width px', (tester) async {
+      await pumpPortfolio(tester, width);
+      for (final m in PortfolioContent.milestones) {
+        expect(find.text(m.detail), findsOneWidget);
+      }
+      expect(find.textContaining('JOURNEY'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the journey line draws in with the scroll, then rests',
+      (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    final first = PortfolioContent.milestones.first;
+    final last = PortfolioContent.milestones.last;
+    double opacityOf(String text) => tester
+        .widget<Opacity>(find
+            .ancestor(of: find.text(text), matching: find.byType(Opacity))
+            .first)
+        .opacity;
+
+    expect(opacityOf(last.detail), 0, reason: 'not reached yet');
+    await Scrollable.ensureVisible(tester.element(find.text(last.detail)),
+        alignment: 0.6);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(opacityOf(first.detail), 1);
+    expect(opacityOf(last.detail), 1);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('impact numbers count up when the strip comes into view',
       (tester) async {
     // On a short window the impact strip starts below the fold.

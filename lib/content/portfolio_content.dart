@@ -122,6 +122,19 @@ class Expertise {
   final List<String> tools;
 }
 
+enum MilestoneKind { education, role, award, credential }
+
+/// A stop on the career journey.
+class Milestone {
+  const Milestone(this.date, this.title, this.detail, this.kind,
+      {this.current = false});
+  final String date;
+  final String title;
+  final String detail;
+  final MilestoneKind kind;
+  final bool current;
+}
+
 /// A short labelled fact for the About profile card.
 class Fact {
   const Fact(this.label, this.value);
@@ -533,7 +546,40 @@ abstract final class PortfolioContent {
     ),
   ];
 
-  /// Add certifications here; the section stays hidden while this is empty.
+  // ── Career journey ──────────────────────────────────────────────────────
+  static const journeyTitle = 'The road so far.';
+  static const journeyIntro =
+      'From an IT degree to senior engineer — the roles, and the recognition '
+      'along the way.';
+
+  /// In order. Roles and awards mirror [roles] and [awards]; a test keeps
+  /// them in step.
+  static const milestones = [
+    Milestone(
+        '2016 — 2020',
+        'B.Tech, Information Technology',
+        'University College of Engineering, Villupuram',
+        MilestoneKind.education),
+    Milestone(
+        'Jul 2021',
+        'Flutter Developer',
+        'Novac Technology Solutions · automobile e-commerce',
+        MilestoneKind.role),
+    Milestone('Aug 2023', 'Flutter Developer',
+        'Neurealm · Aditya Birla Capital OneApp', MilestoneKind.role),
+    Milestone('Q2 2024', 'Star Performer of the Quarter',
+        'Neurealm · for UPI AutoPay and BBPS delivery', MilestoneKind.award),
+    Milestone(
+        'Sep 2024',
+        'ABCD EDGE Award',
+        'Aditya Birla Capital Digital · for UPI Lite and delegate payments',
+        MilestoneKind.award),
+    Milestone('Nov 2025', 'Senior Flutter Developer',
+        'Dexian · UPI payments and PPI wallets', MilestoneKind.role,
+        current: true),
+  ];
+
+  /// Add certifications here; they join the end of the career journey.
   static const certifications = <Certification>[];
 
   static const education = (
