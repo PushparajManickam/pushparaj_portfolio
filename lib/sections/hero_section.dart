@@ -2,9 +2,11 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature, PointMode;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../content/portfolio_content.dart';
+import '../hero/floating_shapes.dart';
 import '../hero/hero_orbit.dart';
 import '../motion/count_up.dart';
 import '../motion/paint_transform.dart';
@@ -33,8 +35,18 @@ class HeroSection extends StatefulWidget {
   State<HeroSection> createState() => _HeroSectionState();
 }
 
-class _HeroSectionState extends State<HeroSection> {
+class _HeroSectionState extends State<HeroSection>
+    with SingleTickerProviderStateMixin {
   final _pointer = ValueNotifier<Offset?>(null);
+
+  /// Clock and smoothed pointer lean shared by the floating shapes, the
+  /// parallax layers and the extruded name; ticks only while the hero is on
+  /// screen and motion is allowed.
+  final _motion = HeroMotion();
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _lastTick = Duration.zero;
+  late final Listenable _scrollOrMotion =
+      Listenable.merge([widget.scroll, _motion]);
 
   /// Whether any of the hero is on screen. The rotating statement and the
   /// availability pulse loop forever, and on the web any running ticker makes
@@ -45,6 +57,29 @@ class _HeroSectionState extends State<HeroSection> {
   void initState() {
     super.initState();
     widget.scroll.addListener(_onScroll);
+    _visible.addListener(_syncTicker);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    final run = _visible.value && !Motion.reduced(context);
+    if (run && !_ticker.isActive) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    } else if (!run && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = ((elapsed - _lastTick).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _lastTick = elapsed;
+    _motion.tick(dt, _pointer.value ?? Offset.zero);
   }
 
   @override
@@ -65,6 +100,8 @@ class _HeroSectionState extends State<HeroSection> {
   @override
   void dispose() {
     widget.scroll.removeListener(_onScroll);
+    _ticker.dispose();
+    _motion.dispose();
     _pointer.dispose();
     _visible.dispose();
     super.dispose();
@@ -87,13 +124,21 @@ class _HeroSectionState extends State<HeroSection> {
         ? math.min(540.0, screen.width * 0.42)
         : math.min(380.0, screen.width - 40);
 
+    final reduced = Motion.reduced(context);
+    double scrollOffset() =>
+        widget.scroll.hasClients ? widget.scroll.offset : 0.0;
+
+    // Depth layers: the orbit sits behind the copy, so it drifts with the
+    // scroll and leans toward the pointer; the copy leans slightly away.
     final orbit = ListenableBuilder(
-      listenable: widget.scroll,
+      listenable: _scrollOrMotion,
       builder: (context, child) {
-        final offset = widget.scroll.hasClients ? widget.scroll.offset : 0.0;
-        final parallax = Motion.reduced(context) ? 0.0 : offset * 0.22;
+        final offset = scrollOffset();
+        final parallax = reduced
+            ? Offset.zero
+            : Offset(0, offset * 0.22) + _motion.lean * 10;
         return PaintTransform.translate(
-          offset: Offset(0, parallax),
+          offset: parallax,
           child: HeroOrbit(
             size: orbitSize,
             pointer: _pointer,
@@ -108,7 +153,14 @@ class _HeroSectionState extends State<HeroSection> {
       valueListenable: _visible,
       builder: (context, visible, child) =>
           TickerMode(enabled: visible, child: child!),
-      child: _HeroCopy(onViewWork: widget.onViewWork),
+      child: AnimatedBuilder(
+        animation: _motion,
+        builder: (context, child) => PaintTransform.translate(
+          offset: reduced ? Offset.zero : _motion.lean * -5,
+          child: child,
+        ),
+        child: _HeroCopy(onViewWork: widget.onViewWork, motion: _motion),
+      ),
     );
 
     return MouseRegion(
@@ -116,6 +168,25 @@ class _HeroSectionState extends State<HeroSection> {
       onExit: (_) => _pointer.value = null,
       child: Stack(children: [
         const Positioned.fill(child: _HeroBackdrop()),
+        Positioned.fill(
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: FloatingShapesPainter(
+                    motion: _motion,
+                    shapes: FloatingShape.layoutFor(window),
+                    palette: context.palette,
+                    dark: Theme.of(context).brightness == Brightness.dark,
+                    scroll: scrollOffset,
+                    animate: !reduced,
+                    repaint: _scrollOrMotion,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
         ContentWidth(
           child: Padding(
             padding: EdgeInsets.only(
@@ -152,8 +223,9 @@ class _HeroSectionState extends State<HeroSection> {
 }
 
 class _HeroCopy extends StatelessWidget {
-  const _HeroCopy({required this.onViewWork});
+  const _HeroCopy({required this.onViewWork, required this.motion});
   final VoidCallback onViewWork;
+  final HeroMotion motion;
 
   @override
   Widget build(BuildContext context) {
@@ -187,13 +259,7 @@ class _HeroCopy extends StatelessWidget {
             header: true,
             label: PortfolioContent.name,
             excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(PortfolioContent.firstName, style: nameStyle),
-                GradientText(PortfolioContent.lastName, style: nameStyle),
-              ],
-            ),
+            child: _ExtrudedName(style: nameStyle, motion: motion),
           ),
         ),
         const SizedBox(height: Space.lg),
@@ -239,6 +305,70 @@ class _HeroCopy extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The name with a shallow 3D extrusion: a few stacked copies behind it,
+/// stepping away from the light. The light follows the pointer (the same
+/// light as the floating crystals), so the letters seem to turn with it.
+///
+/// The copies are static text moved by [PaintTransform], so the extrusion
+/// costs no layout or semantics work per frame.
+class _ExtrudedName extends StatelessWidget {
+  const _ExtrudedName({required this.style, required this.motion});
+  final TextStyle? style;
+  final HeroMotion motion;
+
+  static const _layers = 5;
+  static const _step = 1.15;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final reduced = Motion.reduced(context);
+    final depth = dark ? Lavender.deep : Lavender.brand;
+
+    Widget name(TextStyle? first, {bool gradient = false}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(PortfolioContent.firstName, style: first),
+            gradient
+                ? GradientText(PortfolioContent.lastName, style: first)
+                : Text(PortfolioContent.lastName, style: first),
+          ],
+        );
+
+    final layers = [
+      for (var i = _layers; i >= 1; i--)
+        name(style?.copyWith(
+          color: depth.withValues(
+              alpha: (dark ? 0.85 : 0.95) * (1 - (i - 1) / (_layers + 1))),
+        )),
+    ];
+
+    return AnimatedBuilder(
+      animation: motion,
+      builder: (context, child) {
+        // Extrude away from the light: down-right at rest, swinging opposite
+        // the pointer.
+        final lean = reduced ? Offset.zero : motion.lean;
+        var d = Offset(0.55 - lean.dx * 0.6, 0.8 - lean.dy * 0.6);
+        d = d / math.max(d.distance, 0.001) * _step;
+        return Stack(
+          children: [
+            for (var k = 0; k < layers.length; k++)
+              Positioned.fill(
+                child: PaintTransform.translate(
+                  offset: d * (_layers - k).toDouble(),
+                  child: layers[k],
+                ),
+              ),
+            child!,
+          ],
+        );
+      },
+      child: name(style, gradient: true),
     );
   }
 }
@@ -406,9 +536,9 @@ class _AvailabilityPillState extends State<_AvailabilityPill>
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
       decoration: BoxDecoration(
-        color: p.success.withValues(alpha: 0.1),
+        color: p.accent.withValues(alpha: 0.1),
         borderRadius: Radii.pill,
-        border: Border.all(color: p.success.withValues(alpha: 0.35)),
+        border: Border.all(color: p.accent.withValues(alpha: 0.4)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         SizedBox.square(
@@ -416,7 +546,7 @@ class _AvailabilityPillState extends State<_AvailabilityPill>
           child: AnimatedBuilder(
             animation: _pulse,
             builder: (context, _) => CustomPaint(
-              painter: _PulsePainter(_pulse.value, p.success),
+              painter: _PulsePainter(_pulse.value, p.accent),
             ),
           ),
         ),
@@ -453,46 +583,65 @@ class _ImpactStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final columns = context.windowSize.isCompact ? 2 : 4;
+    // One reveal drives both the entrance and the count, so the numbers run
+    // when the strip comes into view rather than at page load.
     return Reveal(
       delay: const Duration(milliseconds: 420),
-      child: Container(
-        padding: EdgeInsets.all(context.fluid(18, 28)),
-        decoration: BoxDecoration(
-          color: p.surface.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: p.border),
-        ),
-        child: ResponsiveGrid(
-          columns: columns,
-          gap: 16,
-          children: [
-            for (final m in PortfolioContent.impact)
-              Semantics(
-                label: '${m.value} ${m.label}',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ShaderMask(
-                      blendMode: BlendMode.srcIn,
-                      shaderCallback: p.accentGradient.createShader,
-                      child: CountUp(
-                        m.value,
-                        style: context.text.displaySmall?.copyWith(
-                          fontSize: context.fluid(30, 44),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+      duration: const Duration(milliseconds: 1800),
+      builder: (context, t, _) {
+        final enter = revealSegment(t, 0, 0.45);
+        return Opacity(
+          opacity: enter,
+          alwaysIncludeSemantics: true,
+          child: PaintTransform.translate(
+            offset: Offset(0, (1 - enter) * 28),
+            child: _strip(context, revealSegment(t, 0.12, 1)),
+          ),
+        );
+      },
+      child: const SizedBox.shrink(),
+    );
+  }
+
+  Widget _strip(BuildContext context, double count) {
+    final p = context.palette;
+    final columns = context.windowSize.isCompact ? 2 : 4;
+    return Container(
+      padding: EdgeInsets.all(context.fluid(18, 28)),
+      decoration: BoxDecoration(
+        color: p.surface.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: p.border),
+      ),
+      child: ResponsiveGrid(
+        columns: columns,
+        gap: 16,
+        children: [
+          for (final m in PortfolioContent.impact)
+            Semantics(
+              label: '${m.value} ${m.label}',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: p.accentGradient.createShader,
+                    child: CountUp(
+                      m.value,
+                      progress: count,
+                      style: context.text.displaySmall?.copyWith(
+                        fontSize: context.fluid(30, 44),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(m.label, style: context.text.bodySmall),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(m.label, style: context.text.bodySmall),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

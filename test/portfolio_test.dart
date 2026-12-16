@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pushparaj_portfolio/app.dart';
 import 'package:pushparaj_portfolio/content/portfolio_content.dart';
 import 'package:pushparaj_portfolio/theme/theme_controller.dart';
+import 'package:pushparaj_portfolio/widgets/tags.dart';
 
 /// Pumps the app at [width]. Reduced motion (the default here) stops the
 /// endless hero animations so `pumpAndSettle` can settle.
@@ -13,8 +14,9 @@ Future<void> pumpPortfolio(
   WidgetTester tester,
   double width, {
   bool reduceMotion = true,
+  double height = 900,
 }) async {
-  tester.view.physicalSize = Size(width, 900);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -55,7 +57,10 @@ void main() {
     testWidgets('layout and navigation at $width px', (tester) async {
       await pumpPortfolio(tester, width);
       expect(tester.takeException(), isNull);
-      expect(find.text(PortfolioContent.lastName), findsOneWidget);
+      // The name's 3D extrusion repeats it as decoration behind the real,
+      // gradient-filled one, which must appear exactly once.
+      expect(find.widgetWithText(GradientText, PortfolioContent.lastName),
+          findsOneWidget);
 
       await centre(tester, find.text('View my work'));
       await tester.tap(find.text('View my work'));
@@ -178,6 +183,35 @@ void main() {
     }
     expect(tester.hasRunningAnimations, isFalse);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('impact numbers count up when the strip comes into view',
+      (tester) async {
+    // On a short window the impact strip starts below the fold.
+    await pumpPortfolio(tester, 1440, reduceMotion: false, height: 700);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('35%'), findsNothing, reason: 'not counted yet');
+
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -300));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('35%'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('hero holds still under reduced motion', (tester) async {
+    await pumpPortfolio(tester, 1440);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1100, 300));
+    await mouse.moveTo(const Offset(300, 500));
+    await tester.pump();
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('35%'), findsOneWidget, reason: 'final values shown');
   });
 
   testWidgets('animated hero, hover tilt and scroll run without errors',
