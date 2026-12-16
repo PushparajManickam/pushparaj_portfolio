@@ -1,16 +1,33 @@
-name: Deploy Flutter Web to GitHub Pages
+name: CI and Deploy to GitHub Pages
 
+# Pull requests into main: analyze, test and build only (a status check on the PR).
+# Push to main (a merged PR): the same checks, then publish build/web to the
+# gh-pages branch, then wait until the live site serves this exact commit.
 on:
   push:
     branches:
-      - main   # only deploy when main branch is updated
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch: # manual redeploy from the Actions tab
+
+# One run per ref. A newer PR push cancels the older check; deploys on main
+# queue instead of cancelling, so gh-pages never gets a half-finished publish.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: '3.35.3' # keep in sync with .fvmrc
+  BASE_HREF: /pushparaj_portfolio/
+  SITE_URL: https://pushparajmanickam.github.io/pushparaj_portfolio/
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,7 +35,8 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.35.3' # keep in sync with .fvmrc
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
           cache: true
 
       - name: Install dependencies
@@ -31,11 +49,71 @@ jobs:
         run: flutter test
 
       - name: Build Flutter Web
-        run: flutter build web --release --base-href "/pushparaj_portfolio/"
+        run: flutter build web --release --base-href "$BASE_HREF"
 
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+      # Stamp the build with its commit so the verify job can prove the live
+      # site is serving this run's output and not a cached older deploy.
+      - name: Stamp build with commit
+        run: echo "$GITHUB_SHA" > build/web/build-info.txt
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push to gh-pages
+    steps:
+      - name: Download web build
+        uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+
+      - name: Deploy to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./build/web
           publish_branch: gh-pages
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # GitHub Pages rebuilds after the gh-pages push (the "pages build and
+      # deployment" workflow), so the new site can take a minute or two.
+      - name: Wait for the live site to serve this commit
+        run: |
+          for attempt in $(seq 1 40); do
+            live=$(curl -fsS "${SITE_URL}build-info.txt?nocache=$(date +%s)" || true)
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              echo "Live site serves $GITHUB_SHA (attempt $attempt)."
+              break
+            fi
+            echo "Attempt $attempt: live build is '${live:-none}', waiting for $GITHUB_SHA"
+            sleep 15
+          done
+          if [ "$live" != "$GITHUB_SHA" ]; then
+            echo "::error::Live site did not pick up $GITHUB_SHA within 10 minutes"
+            exit 1
+          fi
+
+      - name: Smoke-check the live page
+        run: |
+          page=$(curl -fsS "${SITE_URL}?nocache=$(date +%s)")
+          echo "$page" | grep -q "<base href=\"$BASE_HREF\">" \
+            || { echo "::error::index.html has the wrong <base href>"; exit 1; }
+          for asset in main.dart.js flutter_bootstrap.js manifest.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${SITE_URL}${asset}")
+            echo "$asset -> HTTP $code"
+            [ "$code" = "200" ] || { echo "::error::$asset returned HTTP $code"; exit 1; }
+          done
+          echo "Live site OK: $SITE_URL"
