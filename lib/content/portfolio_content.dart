@@ -106,10 +106,27 @@ class CoreSkill {
   final String note;
 }
 
-class Pillar {
-  const Pillar(this.title, this.body);
+/// One area of engineering expertise, backed by a result from the résumé.
+class Expertise {
+  const Expertise({
+    required this.title,
+    required this.body,
+    required this.proof,
+    required this.tools,
+  });
   final String title;
   final String body;
+
+  /// A concrete outcome that evidences the claim.
+  final Metric proof;
+  final List<String> tools;
+}
+
+/// A short labelled fact for the About profile card.
+class Fact {
+  const Fact(this.label, this.value);
+  final String label;
+  final String value;
 }
 
 class Award {
@@ -194,15 +211,49 @@ abstract final class PortfolioContent {
         'through to the Play Store. Outside work I publish Flutter packages '
         'and apps for the community.',
   ];
-  static const pillars = [
-    Pillar('Architecture',
-        'Clean Architecture, Repository pattern, BLoC, Riverpod and Provider — structured for teams to scale.'),
-    Pillar('Payments domain',
-        'Multi-PSP UPI, Intent, Collect and Mandate flows, PPI wallets, reconciliation and NPCI compliance.'),
-    Pillar('Product delivery',
-        'End-to-end lifecycle on Android and iOS: build, test, CI/CD, Play Store release and post-release care.'),
-    Pillar('Reliability',
-        'Error handling, debugging and production troubleshooting that keep high-traffic apps stable.'),
+  static const aboutFacts = [
+    Fact('Based in', 'Chennai, India'),
+    Fact('Now', 'Senior Flutter Developer at Dexian'),
+    Fact('Domain', 'Fintech — UPI, wallets and investing'),
+    Fact('Ships to', 'Android and iOS from one Flutter codebase'),
+    Fact('Open source', 'push_widgets on pub.dev'),
+    Fact('Studied', 'B.Tech, Information Technology · 2020'),
+  ];
+
+  // ── Engineering expertise ───────────────────────────────────────────────
+  static const expertiseTitle = 'Where I go deep.';
+  static const expertiseIntro =
+      'Four areas I own end to end, each one proven in production.';
+  static const expertise = [
+    Expertise(
+      title: 'Architecture',
+      body: 'Clean Architecture, the Repository pattern and BLoC, Riverpod or '
+          'Provider — structured so a team can grow a codebase without '
+          'slowing down.',
+      proof: Metric('40%', 'more maintainable payment modules'),
+      tools: ['Clean Architecture', 'Repository pattern', 'BLoC', 'Riverpod'],
+    ),
+    Expertise(
+      title: 'Payments domain',
+      body: 'Multi-PSP UPI with Intent, Collect and Mandate flows, PPI '
+          'wallets, reconciliation and the NPCI rules that govern them.',
+      proof: Metric('100%', 'NPCI compliance on UPI AutoPay journeys'),
+      tools: ['Multi-PSP UPI', 'UPI AutoPay', 'UPI Lite', 'PPI wallets'],
+    ),
+    Expertise(
+      title: 'Product delivery',
+      body: 'The whole lifecycle on Android and iOS: build, test, CI/CD, Play '
+          'Store release and the care that follows it.',
+      proof: Metric('1M+', 'active users on an app I helped ship'),
+      tools: ['Widget & integration tests', 'GitHub Actions', 'Jenkins'],
+    ),
+    Expertise(
+      title: 'Reliability',
+      body: 'Error handling, failover and production troubleshooting that keep '
+          'high-traffic money flows stable.',
+      proof: Metric('2', 'payment providers with failover between them'),
+      tools: ['Crashlytics', 'Performance Monitoring', 'Reconciliation'],
+    ),
   ];
 
   // ── Experience ──────────────────────────────────────────────────────────

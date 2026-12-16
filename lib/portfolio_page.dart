@@ -6,6 +6,7 @@ import 'sections/about_section.dart';
 import 'sections/achievements_section.dart';
 import 'sections/contact_section.dart';
 import 'sections/experience_section.dart';
+import 'sections/expertise_section.dart';
 import 'sections/hero_section.dart';
 import 'sections/projects_section.dart';
 import 'sections/skills_section.dart';
@@ -129,6 +130,8 @@ class _PortfolioPageState extends State<PortfolioPage> {
                   ),
                 ),
                 anchor(PageSection.about, const AboutSection()),
+                const SectionSeam(),
+                anchor(PageSection.expertise, const ExpertiseSection()),
                 const SectionSeam(),
                 anchor(PageSection.experience, const ExperienceSection()),
                 const SectionSeam(),

@@ -11,6 +11,7 @@ import '../widgets/section_shell.dart';
 /// Sections reachable from the navigation, in page order.
 enum PageSection {
   about('About'),
+  expertise('Expertise'),
   experience('Experience'),
   work('Work'),
   skills('Skills'),

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import '../widgets/section_shell.dart';
 import 'polyhedron.dart';
+import 'solid_renderer.dart';
 
 /// Shared, time-driven motion state of the hero: a clock and the pointer
 /// "lean" (-1..1 on both axes, smoothed). One ticker drives it; the floating
@@ -142,12 +142,8 @@ class FloatingShape {
 
 /// Lit, low-poly lavender solids floating around the hero copy. They turn
 /// slowly, bob, lean with the pointer by depth, and are lit from a direction
-/// that follows the pointer, so facets catch the light as it moves.
-///
-/// Each solid is one `drawVertices` call: only faces turned toward the viewer
-/// are drawn (back-face culling — the solids are convex, so those faces never
-/// overlap and need no sorting), flat-shaded with Lambert diffuse plus a
-/// Blinn-Phong highlight.
+/// that follows the pointer, so facets catch the light as it moves. Each is
+/// drawn by [paintSolid].
 class FloatingShapesPainter extends CustomPainter {
   FloatingShapesPainter({
     required this.motion,
@@ -170,12 +166,6 @@ class FloatingShapesPainter extends CustomPainter {
   /// False under reduced motion: shapes hold still, with no parallax.
   final bool animate;
 
-  // Scratch buffers sized for the largest solid (20 faces), reused per shape.
-  static final _positions = Float32List(20 * 3 * 2);
-  static final _colors = Int32List(20 * 3);
-  static final _edges = Float32List(20 * 3 * 4);
-  static final _rotated = Float32List(12 * 3);
-
   @override
   void paint(Canvas canvas, Size size) {
     final lean = animate ? motion.lean : Offset.zero;
@@ -183,25 +173,13 @@ class FloatingShapesPainter extends CustomPainter {
     final scrolled = animate ? scroll() : 0.0;
 
     // Light from the upper left, swinging toward the pointer.
-    var lx = -0.45 + lean.dx * 0.7, ly = -0.65 + lean.dy * 0.7, lz = 0.65;
-    final ll = math.sqrt(lx * lx + ly * ly + lz * lz);
-    lx /= ll;
-    ly /= ll;
-    lz /= ll;
-    // Blinn half-vector between the light and the viewer (0, 0, 1).
-    var hx = lx, hy = ly, hz = lz + 1;
-    final hl = math.sqrt(hx * hx + hy * hy + hz * hz);
-    hx /= hl;
-    hy /= hl;
-    hz /= hl;
+    final light =
+        SolidLight(-0.45 + lean.dx * 0.7, -0.65 + lean.dy * 0.7, 0.65);
 
     final column = math.min(size.width, kContentMaxWidth);
     final gutter = size.width < 640 ? 20.0 : 40.0;
     final left = (size.width - column) / 2 + gutter;
     final width = column - gutter * 2;
-
-    final base = dark ? Lavender.plum : Lavender.orchid;
-    final lit = dark ? Lavender.brand : const Color(0xFFFBF7FF);
 
     for (final s in shapes) {
       final r = s.radius;
@@ -213,78 +191,40 @@ class FloatingShapesPainter extends CustomPainter {
           lean.dy * (8 + 26 * s.depth) -
           scrolled * (s.depth - 0.5) * 0.5;
       final c = Offset(cx, cy);
-      final alpha = 0.55 + 0.4 * s.depth;
+      // Shapes anchored in a side margin need room there; on windows where
+      // the copy runs nearly edge to edge they fade out rather than drift
+      // over the text.
+      var room = double.infinity;
+      if (s.x < 0) room = left;
+      if (s.x > 1) room = size.width - (left + width);
+      final fit = ((room - r * 2 - 16) / r).clamp(0.0, 1.0);
+      if (fit == 0) continue;
+      final alpha = (0.55 + 0.4 * s.depth) * fit;
 
       _paintHalo(canvas, c, r, alpha);
-
-      // Rotation: z, then x, then y; the pointer adds a slight tilt.
-      final ax = s.phase + t * s.spin.$1 + lean.dy * 0.35;
-      final ay = s.phase * 1.3 + t * s.spin.$2 + lean.dx * 0.35;
-      final az = t * s.spin.$3;
-      final cxr = math.cos(ax), sxr = math.sin(ax);
-      final cyr = math.cos(ay), syr = math.sin(ay);
-      final czr = math.cos(az), szr = math.sin(az);
-      (double, double, double) rotate(double x, double y, double z) {
-        final x1 = x * czr - y * szr, y1 = x * szr + y * czr;
-        final y2 = y1 * cxr - z * sxr, z2 = y1 * sxr + z * cxr;
-        return (x1 * cyr + z2 * syr, y2, -x1 * syr + z2 * cyr);
-      }
-
-      final shape = s.shape;
-      final v = shape.vertices;
-      final vertexCount = v.length ~/ 3;
-      final focal = r * 6;
-      for (var i = 0; i < vertexCount; i++) {
-        final (x, y, z) = rotate(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
-        final p = focal / (focal - z * r);
-        _rotated[i * 3] = c.dx + x * r * p;
-        _rotated[i * 3 + 1] = c.dy + y * r * p;
-        _rotated[i * 3 + 2] = z;
-      }
-
-      var tri = 0, edge = 0;
-      for (var f = 0; f < shape.faceCount; f++) {
-        final n = shape.normals;
-        final (nx, ny, nz) = rotate(n[f * 3], n[f * 3 + 1], n[f * 3 + 2]);
-        if (nz <= 0) continue; // faces away from the viewer
-        final diffuse = math.max(0.0, nx * lx + ny * ly + nz * lz);
-        final spec = math.pow(math.max(0.0, nx * hx + ny * hy + nz * hz), 28);
-        var colour = Color.lerp(base, lit, 0.22 + 0.78 * diffuse)!;
-        colour = Color.lerp(colour, Colors.white, spec * 0.55)!;
-        final argb = colour.withValues(alpha: alpha).toARGB32();
-        for (var k = 0; k < 3; k++) {
-          final vi = shape.faces[f * 3 + k];
-          _positions[tri * 2] = _rotated[vi * 3];
-          _positions[tri * 2 + 1] = _rotated[vi * 3 + 1];
-          _colors[tri] = argb;
-          tri++;
-          final vj = shape.faces[f * 3 + (k + 1) % 3];
-          _edges[edge++] = _rotated[vi * 3];
-          _edges[edge++] = _rotated[vi * 3 + 1];
-          _edges[edge++] = _rotated[vj * 3];
-          _edges[edge++] = _rotated[vj * 3 + 1];
-        }
-      }
-      if (tri == 0) continue;
-      canvas.drawVertices(
-        ui.Vertices.raw(
-          VertexMode.triangles,
-          Float32List.sublistView(_positions, 0, tri * 2),
-          colors: Int32List.sublistView(_colors, 0, tri),
-        ),
-        BlendMode.dst, // use the vertex colours as they are
-        Paint(),
-      );
-      canvas.drawRawPoints(
-        ui.PointMode.lines,
-        Float32List.sublistView(_edges, 0, edge),
-        Paint()
-          ..strokeWidth = 0.8
-          ..color = (dark ? Lavender.brand : Colors.white)
-              .withValues(alpha: (dark ? 0.32 : 0.55) * alpha),
+      // The pointer adds a slight tilt on top of the steady spin.
+      paintSolid(
+        canvas,
+        s.shape,
+        c: c,
+        radius: r,
+        ax: s.phase + t * s.spin.$1 + lean.dy * 0.35,
+        ay: s.phase * 1.3 + t * s.spin.$2 + lean.dx * 0.35,
+        az: t * s.spin.$3,
+        light: light,
+        style: solidStyle(dark, alpha: alpha),
       );
     }
   }
+
+  /// The lavender material shared by every solid on the page.
+  static SolidStyle solidStyle(bool dark, {double alpha = 1}) => SolidStyle(
+        base: dark ? Lavender.plum : Lavender.orchid,
+        lit: dark ? Lavender.brand : const Color(0xFFFBF7FF),
+        edge: (dark ? Lavender.brand : Colors.white)
+            .withValues(alpha: (dark ? 0.32 : 0.55) * alpha),
+        alpha: alpha,
+      );
 
   /// A soft lavender light around the solid, and a faint shadow beneath.
   void _paintHalo(Canvas canvas, Offset c, double r, double alpha) {

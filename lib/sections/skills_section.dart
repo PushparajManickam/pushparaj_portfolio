@@ -46,7 +46,7 @@ class SkillsSection extends StatelessWidget {
     final groupColumns = window.isExpanded ? 3 : (window.isCompact ? 1 : 2);
 
     return SectionShell(
-      index: 4,
+      index: 5,
       eyebrow: 'Skills',
       title: 'A native-aware Flutter stack.',
       intro: 'Flutter and Dart day to day, with the Android and iOS '

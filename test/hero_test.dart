@@ -14,6 +14,8 @@ void main() {
       'octahedron': (Polyhedron.octahedron, 6, 8),
       'crystal': (Polyhedron.crystal, 6, 8),
       'tetrahedron': (Polyhedron.tetrahedron, 4, 4),
+      'cube': (Polyhedron.cube, 8, 12),
+      'coin': (Polyhedron.coin, 12, 20),
     };
 
     for (final MapEntry(key: name, value: (solid, v, f)) in solids.entries) {
@@ -51,6 +53,20 @@ void main() {
         }
       });
     }
+  });
+
+  test('outlines trace creases, not the diagonals of flat faces', () {
+    int creases(Polyhedron s) {
+      var n = 0;
+      for (final m in s.edgeMask) {
+        n += (m & 1) + (m >> 1 & 1) + (m >> 2 & 1);
+      }
+      return n ~/ 2; // each crease is flagged on both of its faces
+    }
+
+    expect(creases(Polyhedron.cube), 12);
+    expect(creases(Polyhedron.coin), 18);
+    expect(creases(Polyhedron.icosahedron), 30);
   });
 
   test('hero lean eases toward the pointer and settles there', () {

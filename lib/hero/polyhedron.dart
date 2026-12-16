@@ -6,7 +6,10 @@ import 'dart:typed_data';
 /// toward the viewer never overlap, so back-face culling replaces depth
 /// sorting.
 class Polyhedron {
-  Polyhedron._(this.vertices, this.faces) : normals = _normals(vertices, faces);
+  Polyhedron._(this.vertices, this.faces)
+      : normals = _normals(vertices, faces) {
+    edgeMask = _featureEdges(faces, normals);
+  }
 
   /// Builds from vertex triples and triangle indices, with each axis scaled
   /// (non-uniform scaling stays convex; normals are computed afterwards).
@@ -34,7 +37,37 @@ class Polyhedron {
   /// Outward unit normal (x, y, z) per triangle.
   final Float32List normals;
 
+  /// Per face, bit k set when edge k (vertex k → k+1) is a real crease
+  /// rather than a diagonal splitting a flat face (a cube's square sides, a
+  /// prism's caps), so outlines trace only the visible shape.
+  late final Uint8List edgeMask;
+
   int get faceCount => faces.length ~/ 3;
+
+  static Uint8List _featureEdges(List<int> f, Float32List n) {
+    final owner = <(int, int), int>{};
+    final mask = Uint8List(f.length ~/ 3);
+    for (var t = 0; t < f.length ~/ 3; t++) {
+      for (var k = 0; k < 3; k++) {
+        final a = f[t * 3 + k], b = f[t * 3 + (k + 1) % 3];
+        final key = a < b ? (a, b) : (b, a);
+        final other = owner[key];
+        if (other == null) {
+          owner[key] = t * 3 + k;
+          continue;
+        }
+        final o = other ~/ 3;
+        final dot = n[t * 3] * n[o * 3] +
+            n[t * 3 + 1] * n[o * 3 + 1] +
+            n[t * 3 + 2] * n[o * 3 + 2];
+        if (dot < 0.999) {
+          mask[t] |= 1 << k;
+          mask[o] |= 1 << (other % 3);
+        }
+      }
+    }
+    return mask;
+  }
 
   static Float32List _normals(Float32List v, List<int> f) {
     final out = Float32List(f.length);
@@ -94,6 +127,41 @@ class Polyhedron {
   /// A tall bipyramid: an octahedron stretched into a gem.
   static final crystal =
       Polyhedron(_octaVertices, _octaFaces, sx: 0.62, sy: 1, sz: 0.62);
+
+  static final cube = Polyhedron([
+    for (final x in [-1.0, 1.0])
+      for (final y in [-1.0, 1.0])
+        for (final z in [-1.0, 1.0]) [x, y, z],
+  ], [
+    // Index = x·4 + y·2 + z with each coordinate 0 or 1; two per side.
+    [0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], // x = −1, +1
+    [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], // y = −1, +1
+    [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3], // z = −1, +1
+  ]);
+
+  /// A flat hexagonal prism, like a coin standing in for a token.
+  static final coin = _prism(6, height: 0.42);
+
+  static Polyhedron _prism(int sides, {required double height}) {
+    final v = <List<double>>[
+      for (final y in [-height, height])
+        for (var i = 0; i < sides; i++)
+          [
+            math.cos(i * 2 * math.pi / sides),
+            y,
+            math.sin(i * 2 * math.pi / sides)
+          ],
+    ];
+    return Polyhedron(v, [
+      // Caps as fans, then two triangles per side.
+      for (var i = 1; i < sides - 1; i++) [0, i, i + 1],
+      for (var i = 1; i < sides - 1; i++) [sides, sides + i, sides + i + 1],
+      for (var i = 0; i < sides; i++) ...[
+        [i, (i + 1) % sides, sides + i],
+        [(i + 1) % sides, sides + (i + 1) % sides, sides + i],
+      ],
+    ]);
+  }
 
   static final tetrahedron = Polyhedron([
     [1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1], //

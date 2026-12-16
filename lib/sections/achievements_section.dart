@@ -39,7 +39,7 @@ class AchievementsSection extends StatelessWidget {
 
     final columns = window.isExpanded ? 3 : (window.isCompact ? 1 : 2);
     return SectionShell(
-      index: 5,
+      index: 6,
       eyebrow: 'Recognition',
       title: 'Awards, education and credentials.',
       child: ResponsiveGrid(

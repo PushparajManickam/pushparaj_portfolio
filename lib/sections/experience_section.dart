@@ -15,7 +15,7 @@ class ExperienceSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final roles = PortfolioContent.roles;
     return SectionShell(
-      index: 2,
+      index: 3,
       eyebrow: 'Experience',
       title: 'Five years of shipping fintech and commerce apps.',
       intro: 'From automobile e-commerce to UPI payments and investing for '

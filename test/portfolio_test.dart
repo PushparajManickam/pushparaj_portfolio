@@ -185,6 +185,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('about facts and every area of expertise are rendered',
+      (tester) async {
+    await pumpPortfolio(tester, 1440);
+    for (final fact in PortfolioContent.aboutFacts) {
+      expect(find.text(fact.value), findsOneWidget);
+    }
+    for (final e in PortfolioContent.expertise) {
+      expect(find.text(e.title), findsOneWidget);
+      expect(find.text(e.proof.label), findsOneWidget);
+    }
+  });
+
+  testWidgets('expertise solids spin only while their card is hovered',
+      (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    final title = find.text(PortfolioContent.expertise.first.title);
+    await Scrollable.ensureVisible(tester.element(title), alignment: 0.5);
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.hasRunningAnimations, isFalse, reason: 'at rest');
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(title));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue, reason: 'spinning');
+
+    await mouse.moveTo(const Offset(20, 450)); // the page margin
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.hasRunningAnimations, isFalse, reason: 'eased to a stop');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('impact numbers count up when the strip comes into view',
       (tester) async {
     // On a short window the impact strip starts below the fold.

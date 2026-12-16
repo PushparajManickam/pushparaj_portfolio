@@ -33,7 +33,7 @@ class _ProjectsSectionState extends State<ProjectsSection> {
     final columns = window.isExpanded ? 3 : (window.isCompact ? 1 : 2);
 
     return SectionShell(
-      index: 3,
+      index: 4,
       eyebrow: 'Selected work',
       title: 'Payments at scale, and tools for developers.',
       intro: 'Case studies from fintech and commerce, plus the apps and '
