@@ -36,9 +36,37 @@ class HeroSection extends StatefulWidget {
 class _HeroSectionState extends State<HeroSection> {
   final _pointer = ValueNotifier<Offset?>(null);
 
+  /// Whether any of the hero is on screen. The rotating statement and the
+  /// availability pulse loop forever, and on the web any running ticker makes
+  /// Flutter redraw the whole page every frame — so they pause off screen.
+  final _visible = ValueNotifier(true);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scroll.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(HeroSection old) {
+    super.didUpdateWidget(old);
+    if (old.scroll != widget.scroll) {
+      old.scroll.removeListener(_onScroll);
+      widget.scroll.addListener(_onScroll);
+    }
+  }
+
+  void _onScroll() {
+    final height = context.size?.height;
+    if (height == null || !widget.scroll.hasClients) return;
+    _visible.value = widget.scroll.offset < height;
+  }
+
   @override
   void dispose() {
+    widget.scroll.removeListener(_onScroll);
     _pointer.dispose();
+    _visible.dispose();
     super.dispose();
   }
 
@@ -76,13 +104,18 @@ class _HeroSectionState extends State<HeroSection> {
       },
     );
 
-    final copy = _HeroCopy(onViewWork: widget.onViewWork);
+    final copy = ValueListenableBuilder<bool>(
+      valueListenable: _visible,
+      builder: (context, visible, child) =>
+          TickerMode(enabled: visible, child: child!),
+      child: _HeroCopy(onViewWork: widget.onViewWork),
+    );
 
     return MouseRegion(
       onHover: _track,
       onExit: (_) => _pointer.value = null,
       child: Stack(children: [
-        Positioned.fill(child: _HeroBackdrop(scroll: widget.scroll)),
+        const Positioned.fill(child: _HeroBackdrop()),
         ContentWidth(
           child: Padding(
             padding: EdgeInsets.only(
@@ -465,80 +498,18 @@ class _ImpactStrip extends StatelessWidget {
   }
 }
 
-/// Soft aurora blobs and a faded dot grid; blobs drift with scroll for depth.
+/// A dot grid fading out toward the bottom. The aurora that used to live
+/// here is now part of the page-wide ambient layer, so it can flow past the
+/// hero without a clipped edge.
 class _HeroBackdrop extends StatelessWidget {
-  const _HeroBackdrop({required this.scroll});
-  final ScrollController scroll;
+  const _HeroBackdrop();
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    Widget blob(Color color, double size) => IgnorePointer(
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [
-                color.withValues(alpha: dark ? 0.22 : 0.14),
-                color.withValues(alpha: 0),
-              ]),
-            ),
-          ),
-        );
-
-    // The bottom fade is a background-coloured gradient drawn on top, not a
-    // ShaderMask: a mask would cost a full-hero saveLayer on every frame.
-    return ExcludeSemantics(
-      child: ClipRect(
-        child: Stack(children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(painter: _DotGridPainter(p.border)),
-            ),
-          ),
-          ListenableBuilder(
-            listenable: scroll,
-            builder: (context, _) {
-              final y = scroll.hasClients && !Motion.reduced(context)
-                  ? scroll.offset
-                  : 0.0;
-              return Stack(children: [
-                Positioned(
-                    left: -220,
-                    top: -180 + y * 0.35,
-                    child: blob(p.accent, 720)),
-                Positioned(
-                    right: -260,
-                    top: 120 + y * 0.15,
-                    child: blob(p.accent3, 680)),
-                Positioned(
-                    left: 260,
-                    bottom: -320 - y * 0.1,
-                    child: blob(p.accent2, 620)),
-              ]);
-            },
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 260,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [p.background.withValues(alpha: 0), p.background],
-                ),
-              ),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: RepaintBoundary(
+          child: CustomPaint(painter: _DotGridPainter(context.palette.border)),
+        ),
+      );
 }
 
 class _DotGridPainter extends CustomPainter {

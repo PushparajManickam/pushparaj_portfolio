@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ambient/ambient_background.dart';
 import 'navigation/nav_bar.dart';
 import 'sections/about_section.dart';
 import 'sections/achievements_section.dart';
@@ -10,6 +11,7 @@ import 'sections/projects_section.dart';
 import 'sections/skills_section.dart';
 import 'theme/theme_controller.dart';
 import 'theme/tokens.dart';
+import 'widgets/section_seam.dart';
 
 /// Single-page shell: owns scrolling, section anchors and the active-section
 /// state; every section is its own widget under `sections/`.
@@ -27,6 +29,9 @@ class _PortfolioPageState extends State<PortfolioPage> {
   final _active = ValueNotifier<PageSection?>(null);
   final _scrolled = ValueNotifier(false);
 
+  /// Mouse position on the page, for the ambient cursor glow.
+  final _pointer = ValueNotifier<Offset?>(null);
+
   double get _navHeight => context.windowSize.isCompact ? 64 : 76;
 
   @override
@@ -40,6 +45,7 @@ class _PortfolioPageState extends State<PortfolioPage> {
     _scroll.dispose();
     _active.dispose();
     _scrolled.dispose();
+    _pointer.dispose();
     super.dispose();
   }
 
@@ -101,50 +107,63 @@ class _PortfolioPageState extends State<PortfolioPage> {
         );
 
     return Scaffold(
-      body: Stack(children: [
-        SelectionArea(
-          child: SingleChildScrollView(
-            controller: _scroll,
-            child: Column(children: [
-              Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: HeroSection(
-                  scroll: _scroll,
-                  topInset: nav,
-                  onViewWork: () => _goTo(PageSection.work),
+      body: MouseRegion(
+        opaque: false,
+        onHover: (e) => _pointer.value = e.position,
+        onExit: (_) => _pointer.value = null,
+        child: Stack(children: [
+          Positioned.fill(
+            child: AmbientBackground(scroll: _scroll, pointer: _pointer),
+          ),
+          SelectionArea(
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: Column(children: [
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: HeroSection(
+                    scroll: _scroll,
+                    topInset: nav,
+                    onViewWork: () => _goTo(PageSection.work),
+                  ),
                 ),
-              ),
-              anchor(PageSection.about, const AboutSection()),
-              anchor(PageSection.experience, const ExperienceSection()),
-              anchor(PageSection.work, const ProjectsSection()),
-              anchor(PageSection.skills, const SkillsSection()),
-              anchor(PageSection.recognition, const AchievementsSection()),
-              anchor(PageSection.contact, const ContactSection()),
-              Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: SiteFooter(onBackToTop: _goHome),
-              ),
-            ]),
+                anchor(PageSection.about, const AboutSection()),
+                const SectionSeam(),
+                anchor(PageSection.experience, const ExperienceSection()),
+                const SectionSeam(),
+                anchor(PageSection.work, const ProjectsSection()),
+                const SectionSeam(),
+                anchor(PageSection.skills, const SkillsSection()),
+                const SectionSeam(),
+                anchor(PageSection.recognition, const AchievementsSection()),
+                const SectionSeam(),
+                anchor(PageSection.contact, const ContactSection()),
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: SiteFooter(onBackToTop: _goHome),
+                ),
+              ]),
+            ),
           ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: NavBar(
-            height: nav,
-            scroll: _scroll,
-            active: _active,
-            scrolled: _scrolled,
-            onSelect: _goTo,
-            onHome: _goHome,
-            themeController: widget.themeController,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: NavBar(
+              height: nav,
+              scroll: _scroll,
+              active: _active,
+              scrolled: _scrolled,
+              onSelect: _goTo,
+              onHome: _goHome,
+              themeController: widget.themeController,
+            ),
           ),
-        ),
-        _SkipToContent(onActivate: () => _goTo(PageSection.about)),
-      ]),
+          _SkipToContent(onActivate: () => _goTo(PageSection.about)),
+        ]),
+      ),
     );
   }
 }

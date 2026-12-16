@@ -61,7 +61,10 @@ void main() {
   });
 
   test('favicon.svg is up to date (re-run the brand export if not)', () {
-    expect(File('web/favicon.svg').readAsStringSync(), BrandSvg.favicon());
+    // Git on Windows may check the file out with CRLF line endings.
+    final onDisk =
+        File('web/favicon.svg').readAsStringSync().replaceAll('\r\n', '\n');
+    expect(onDisk, BrandSvg.favicon());
   });
 
   testWidgets('intro draws the mark on once, then holds', (tester) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion/paint_transform.dart';
 import '../motion/reveal.dart';
 import '../theme/tokens.dart';
 
@@ -52,44 +53,28 @@ class SectionShell extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Reveal(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Text(
-                      '${index.toString().padLeft(2, '0')} — ${eyebrow.toUpperCase()}',
-                      style:
-                          context.text.labelMedium?.copyWith(color: p.accent),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Container(
-                      width: 48,
-                      height: 1,
-                      decoration: BoxDecoration(gradient: p.accentGradient),
-                    ),
-                  ]),
-                  const SizedBox(height: Space.md),
-                  Semantics(
-                    header: true,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 820),
-                      child: Text(
-                        title,
-                        style: context.text.headlineLarge
-                            ?.copyWith(fontSize: context.fluid(32, 46)),
-                      ),
-                    ),
+            _SectionHeading(
+              eyebrow: Text(
+                '${index.toString().padLeft(2, '0')} — ${eyebrow.toUpperCase()}',
+                style: context.text.labelMedium?.copyWith(color: p.accent),
+              ),
+              title: Semantics(
+                header: true,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Text(
+                    title,
+                    style: context.text.headlineLarge
+                        ?.copyWith(fontSize: context.fluid(32, 46)),
                   ),
-                  if (intro != null) ...[
-                    const SizedBox(height: Space.md),
-                    ConstrainedBox(
+                ),
+              ),
+              intro: intro == null
+                  ? null
+                  : ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
                       child: Text(intro!, style: context.text.bodyLarge),
                     ),
-                  ],
-                ],
-              ),
             ),
             SizedBox(height: context.fluid(32, 48)),
             child,
@@ -98,6 +83,85 @@ class SectionShell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Section heading choreography: the eyebrow fades in, its accent line draws
+/// itself, the title rises out of a mask and the intro follows.
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.eyebrow,
+    required this.title,
+    this.intro,
+  });
+
+  final Widget eyebrow;
+  final Widget title;
+  final Widget? intro;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Reveal(
+      duration: const Duration(milliseconds: 1100),
+      builder: (context, t, _) {
+        final eyebrowT = revealSegment(t, 0, 0.45);
+        final lineT = revealSegment(t, 0.1, 0.7);
+        final titleT = revealSegment(t, 0.12, 0.8);
+        final introT = revealSegment(t, 0.35, 1);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Opacity(
+                  opacity: eyebrowT,
+                  alwaysIncludeSemantics: true,
+                  child: eyebrow),
+              const SizedBox(width: Space.md),
+              CustomPaint(
+                size: const Size(48, 1),
+                painter: _DrawnLinePainter(lineT, p.accentGradient),
+              ),
+            ]),
+            const SizedBox(height: Space.md),
+            MaskReveal(t: titleT, child: title),
+            if (intro != null) ...[
+              const SizedBox(height: Space.md),
+              Opacity(
+                opacity: introT,
+                alwaysIncludeSemantics: true,
+                child: PaintTransform.translate(
+                  offset: Offset(0, (1 - introT) * 14),
+                  child: intro,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+      child: const SizedBox.shrink(),
+    );
+  }
+}
+
+/// A gradient hairline drawn from its left end to [t] of its length.
+class _DrawnLinePainter extends CustomPainter {
+  _DrawnLinePainter(this.t, this.gradient);
+  final double t;
+  final Gradient gradient;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0) return;
+    final full = Offset.zero & size;
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width * t, size.height),
+      Paint()..shader = gradient.createShader(full),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DrawnLinePainter old) =>
+      old.t != t || old.gradient != gradient;
 }
 
 /// Lays out [children] in an even grid of [columns], wrapping rows.

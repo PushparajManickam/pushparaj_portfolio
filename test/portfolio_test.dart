@@ -162,6 +162,24 @@ void main() {
     expect(find.text('Email address copied'), findsOneWidget);
   });
 
+  testWidgets('page stops rendering once the reader rests past the hero',
+      (tester) async {
+    // On the web every animated frame redraws the whole page, so nothing may
+    // keep ticking while someone reads: the hero's loops pause off screen and
+    // the ambient layer settles after the last scroll.
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.hasRunningAnimations, isTrue, reason: 'hero animates');
+
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -2600));
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('animated hero, hover tilt and scroll run without errors',
       (tester) async {
     await pumpPortfolio(tester, 1440, reduceMotion: false);
