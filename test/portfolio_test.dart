@@ -12,6 +12,7 @@ import 'package:pushparaj_portfolio/sections/about_section.dart';
 import 'package:pushparaj_portfolio/sections/case_study_dialog.dart';
 import 'package:pushparaj_portfolio/sections/contact_section.dart';
 import 'package:pushparaj_portfolio/theme/portfolio_theme.dart';
+import 'package:pushparaj_portfolio/widgets/focus_ring.dart';
 import 'package:pushparaj_portfolio/widgets/hover_card.dart';
 import 'package:pushparaj_portfolio/widgets/project_artwork.dart';
 import 'package:pushparaj_portfolio/widgets/tags.dart';
@@ -33,6 +34,7 @@ Future<void> pumpPortfolio(
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
+  FocusVisible.reset();
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await tester
@@ -294,6 +296,157 @@ void main() {
     expect(find.descendant(of: magnet, matching: find.byType(PaintTransform)),
         findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rotating statement never shows two domains at once',
+      (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    double visible(String domain) {
+      final f = find.text(domain);
+      if (f.evaluate().isEmpty) return 0;
+      var o = 1.0;
+      for (final fade in tester.widgetList<FadeTransition>(
+          find.ancestor(of: f.first, matching: find.byType(FadeTransition)))) {
+        o *= fade.opacity.value;
+      }
+      return o;
+    }
+
+    // Sample through two full swaps.
+    for (var ms = 0; ms < 6600; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      final shown =
+          PortfolioContent.heroDomains.where((d) => visible(d) > 0.02).toList();
+      expect(shown.length, lessThanOrEqualTo(1), reason: 'at $ms ms: $shown');
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final width in [375.0, 1440.0]) {
+    testWidgets('accessibility guidelines at $width px', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpPortfolio(tester, width);
+      // Every section, laid out and on screen in turn. Text contrast is not
+      // checked here: with the real fonts, antialiased edge pixels outnumber
+      // the solid ones at 14 px and the pixel-sampling check reports ~2:1 for
+      // text that is 7.5:1. test/palette_test.dart enforces WCAG AA exactly,
+      // on the colour tokens.
+      final scroller = find.byType(SingleChildScrollView).first;
+      for (var i = 0; i < 40; i++) {
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        if (width < 600) {
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        }
+        final before = tester
+            .state<ScrollableState>(find.descendant(
+                of: scroller, matching: find.byType(Scrollable)))
+            .position
+            .pixels;
+        await tester.drag(scroller, const Offset(0, -700));
+        await tester.pumpAndSettle();
+        final after = tester
+            .state<ScrollableState>(find.descendant(
+                of: scroller, matching: find.byType(Scrollable)))
+            .position
+            .pixels;
+        if (after == before) break;
+      }
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('keyboard reaches every control and shows where it is',
+      (tester) async {
+    await pumpPortfolio(tester, 1440);
+    String? focusedText() {
+      final ctx = FocusManager.instance.primaryFocus?.context;
+      if (ctx == null) return null;
+      String? found;
+      void visit(Element e) {
+        if (found != null) return;
+        final w = e.widget;
+        if (w is Text && w.data != null) {
+          found = w.data;
+          return;
+        }
+        if (w is Semantics && w.properties.label != null) {
+          found = w.properties.label;
+          return;
+        }
+        e.visitChildElements(visit);
+      }
+
+      (ctx as Element).visitChildElements(visit);
+      return found;
+    }
+
+    bool ringShown() {
+      final ctx = FocusManager.instance.primaryFocus!.context!;
+      final ring = ctx.findAncestorStateOfType<State<FocusRing>>();
+      if (ring != null) {
+        final paint = find
+            .descendant(
+                of: find.byWidget(ring.widget),
+                matching: find.byType(CustomPaint))
+            .evaluate()
+            .first
+            .widget as CustomPaint;
+        return paint.foregroundPainter != null;
+      }
+      // Themed buttons: a 2 px accent outline.
+      Widget? button;
+      ctx.visitAncestorElements((e) {
+        if (e.widget is ButtonStyleButton || e.widget is IconButton) {
+          button = e.widget;
+          return false;
+        }
+        return true;
+      });
+      if (button == null) return false;
+      final material = find
+          .descendant(
+              of: find.byWidget(button!), matching: find.byType(Material))
+          .evaluate()
+          .first
+          .widget as Material;
+      final shape = material.shape;
+      return shape is OutlinedBorder && shape.side.width == 2;
+    }
+
+    final seen = <String>{};
+    final unringed = <String>[];
+    for (var i = 0; i < 120; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final label = focusedText();
+      if (label == null) continue;
+      if (!seen.add(label)) {
+        if (label == 'View my work' && seen.length > 20) break; // wrapped
+        continue;
+      }
+      // The skip link is invisible until focused: appearing is its ring.
+      if (label != 'Skip to content' && !ringShown()) unringed.add(label);
+    }
+    for (final must in [
+      'About',
+      'View my work',
+      'Fintech',
+      'Read case study',
+      'Email me',
+      'Résumé (PDF)',
+      'LinkedIn',
+      'Back to top',
+    ]) {
+      expect(seen, contains(must));
+    }
+    expect(seen.containsAll(PortfolioContent.skillGroups.keys), isTrue,
+        reason: 'every skill group is reachable');
+    expect(unringed, isEmpty, reason: 'focus visible on every control');
+
+    // A pointer press hides the ring again (focus-visible).
+    await tester.tapAt(const Offset(5, 450));
+    await tester.pump();
+    expect(FocusVisible.active, isFalse);
   });
 
   testWidgets('copy email puts the address on the clipboard', (tester) async {

@@ -10,6 +10,7 @@ import '../widgets/project_artwork.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
 import 'case_study_dialog.dart';
+import '../widgets/focus_ring.dart';
 
 /// Filterable grid of case-study cards.
 class ProjectsSection extends StatefulWidget {
@@ -96,29 +97,33 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: Radii.pill,
-          child: AnimatedContainer(
-            duration: Motion.fast,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              gradient: selected ? p.accentGradient : null,
-              color: selected ? null : p.surface,
-              borderRadius: Radii.pill,
-              border:
-                  Border.all(color: selected ? Colors.transparent : p.border),
-            ),
-            child: Text(
-              label,
-              style: context.text.labelLarge?.copyWith(
-                fontSize: 14,
-                color: selected ? p.onAccent : p.text,
+    return FocusRing(
+      radius: 30,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: Radii.pill,
+            child: AnimatedContainer(
+              duration: Motion.fast,
+              // 15 px vertical padding gives at least a 48 px touch target.
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+              decoration: BoxDecoration(
+                gradient: selected ? p.accentGradient : null,
+                color: selected ? null : p.surface,
+                borderRadius: Radii.pill,
+                border:
+                    Border.all(color: selected ? Colors.transparent : p.border),
+              ),
+              child: Text(
+                label,
+                style: context.text.labelLarge?.copyWith(
+                  fontSize: 14,
+                  color: selected ? p.onAccent : p.text,
+                ),
               ),
             ),
           ),
@@ -210,10 +215,11 @@ class _ProjectCard extends StatelessWidget {
                           from: _rectOf(context)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: p.accent,
-                        side:
-                            BorderSide(color: p.accent.withValues(alpha: 0.5)),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 14),
+                      ).copyWith(
+                        side: FocusVisible.sideProperty(p.accent,
+                            BorderSide(color: p.accent.withValues(alpha: 0.5))),
                       ),
                       icon: const Icon(Icons.menu_book_outlined, size: 18),
                       label: const Text('Read case study'),

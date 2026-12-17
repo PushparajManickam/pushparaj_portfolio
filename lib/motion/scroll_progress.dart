@@ -57,16 +57,53 @@ class ScrollLinked extends StatefulWidget {
 class _ScrollLinkedState extends State<ScrollLinked> {
   ScrollPosition? _position;
 
+  /// Fires for scrolls while the box is near the viewport, and once more as
+  /// it leaves so its last state is drawn. Far off screen it stays silent:
+  /// handing painters the raw position made every scroll-linked box on the
+  /// page repaint on every scroll frame, visible or not.
+  final _near = RepaintSignal();
+  bool _wasNear = true;
+
+  /// How far outside the viewport a box still counts as near.
+  static const _margin = 200.0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _position =
+    final next =
         Motion.reduced(context) ? null : Scrollable.maybeOf(context)?.position;
+    if (next != _position) {
+      _position?.removeListener(_onScroll);
+      _position = next?..addListener(_onScroll);
+    }
+  }
+
+  void _onScroll() {
+    final top = _top();
+    final box = context.findRenderObject();
+    final position = _position;
+    if (top == null || box is! RenderBox || position == null) return;
+    final near = top < position.viewportDimension + _margin &&
+        top + box.size.height > -_margin;
+    if (near || _wasNear) _near.ping();
+    _wasNear = near;
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_onScroll);
+    _near.dispose();
+    super.dispose();
   }
 
   double? _top() => mounted ? ScrollProgress.topOf(context) : null;
 
   @override
   Widget build(BuildContext context) =>
-      widget.builder(context, _position, _top);
+      widget.builder(context, _position == null ? null : _near, _top);
+}
+
+/// A [ChangeNotifier] that anyone can ping: a repaint or rebuild signal.
+class RepaintSignal extends ChangeNotifier {
+  void ping() => notifyListeners();
 }

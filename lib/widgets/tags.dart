@@ -96,16 +96,31 @@ class MetricBadge extends StatelessWidget {
 }
 
 /// Text painted with the brand gradient.
+///
+/// The gradient is the text's own paint shader, sized to the measured text.
+/// A ShaderMask would look the same but costs an offscreen layer per
+/// instance on every frame — and metric badges put dozens on the page.
 class GradientText extends StatelessWidget {
   const GradientText(this.text, {super.key, this.style});
   final String text;
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (bounds) =>
-            context.palette.accentGradient.createShader(bounds),
-        child: Text(text, style: style),
-      );
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final measure = TextPainter(
+      text: TextSpan(text: text, style: base),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final bounds = Offset.zero & measure.size;
+    measure.dispose();
+    return Text(
+      text,
+      style: base.copyWith(
+        foreground: Paint()
+          ..shader = context.palette.accentGradient.createShader(bounds),
+      ),
+    );
+  }
 }

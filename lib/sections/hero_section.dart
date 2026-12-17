@@ -15,6 +15,7 @@ import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
+import '../motion/scroll_progress.dart';
 
 /// Landing view: identity, value statement, CTAs, 3D orbit and impact strip.
 class HeroSection extends StatefulWidget {
@@ -45,8 +46,13 @@ class _HeroSectionState extends State<HeroSection>
   final _motion = HeroMotion();
   late final Ticker _ticker = createTicker(_onTick);
   Duration _lastTick = Duration.zero;
+
+  /// Scrolls that matter to the hero: those while it is on screen, plus
+  /// the one that takes it off. The raw controller would repaint the
+  /// parallax layers on every scroll frame anywhere on the page.
+  final _heroScroll = RepaintSignal();
   late final Listenable _scrollOrMotion =
-      Listenable.merge([widget.scroll, _motion]);
+      Listenable.merge([_heroScroll, _motion]);
 
   /// Whether any of the hero is on screen. The rotating statement and the
   /// availability pulse loop forever, and on the web any running ticker makes
@@ -94,7 +100,9 @@ class _HeroSectionState extends State<HeroSection>
   void _onScroll() {
     final height = context.size?.height;
     if (height == null || !widget.scroll.hasClients) return;
+    final was = _visible.value;
     _visible.value = widget.scroll.offset < height;
+    if (was || _visible.value) _heroScroll.ping();
   }
 
   @override
@@ -104,6 +112,7 @@ class _HeroSectionState extends State<HeroSection>
     _motion.dispose();
     _pointer.dispose();
     _visible.dispose();
+    _heroScroll.dispose();
     super.dispose();
   }
 
@@ -464,21 +473,27 @@ class _RotatingStatementState extends State<_RotatingStatement>
             child: ClipRect(
               child: AnimatedSwitcher(
                 duration: Motion.slow,
-                switchInCurve: Motion.emphasized,
-                switchOutCurve: Curves.easeIn,
                 layoutBuilder: (current, previous) => Stack(
                   alignment: Alignment.centerLeft,
                   children: [...previous, if (current != null) current],
                 ),
+                // Sequential, never a crossfade: the old word leaves in the
+                // first half (its animation runs 1 → 0, so it is visible
+                // only above 0.5) and the new one arrives in the second, so
+                // the two never overlap as a ghost.
                 transitionBuilder: (child, animation) {
                   final incoming = child.key == ValueKey(_index);
+                  final t = CurvedAnimation(
+                    parent: animation,
+                    curve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
+                  );
                   return FadeTransition(
-                    opacity: animation,
+                    opacity: t,
                     child: SlideTransition(
                       position: Tween(
-                        begin: Offset(0, incoming ? 0.8 : -0.8),
+                        begin: Offset(0, incoming ? 0.6 : -0.6),
                         end: Offset.zero,
-                      ).animate(animation),
+                      ).animate(t),
                       child: child,
                     ),
                   );

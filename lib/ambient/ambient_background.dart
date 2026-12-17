@@ -32,7 +32,9 @@ class AmbientBackground extends StatefulWidget {
 class _AmbientBackgroundState extends State<AmbientBackground>
     with SingleTickerProviderStateMixin {
   final _field = AmbientField();
-  late final Ticker _ticker = createTicker(_onTick);
+  // Created on first wake; never from dispose(), where looking up the
+  // TickerMode ancestor is no longer allowed.
+  Ticker? _ticker;
   Duration _last = Duration.zero;
   bool _reduced = false;
 
@@ -55,7 +57,7 @@ class _AmbientBackgroundState extends State<AmbientBackground>
     super.didChangeDependencies();
     _reduced = Motion.reduced(context);
     if (_reduced) {
-      _ticker.stop();
+      _ticker?.stop();
       _field.setPointer(null);
       _field.glowOpacity = 0;
     }
@@ -96,22 +98,23 @@ class _AmbientBackgroundState extends State<AmbientBackground>
   }
 
   void _wake() {
-    if (_ticker.isActive) return;
+    final ticker = _ticker ??= createTicker(_onTick);
+    if (ticker.isActive) return;
     _last = Duration.zero;
-    _ticker.start();
+    ticker.start();
   }
 
   void _onTick(Duration elapsed) {
     final dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
-    if (!_field.tick(dt)) _ticker.stop();
+    if (!_field.tick(dt)) _ticker?.stop();
   }
 
   @override
   void dispose() {
     widget.scroll.removeListener(_onScroll);
     widget.pointer.removeListener(_onPointer);
-    _ticker.dispose();
+    _ticker?.dispose();
     _field.dispose();
     super.dispose();
   }

@@ -10,6 +10,7 @@ import '../theme/tokens.dart';
 import '../widgets/hover_card.dart';
 import '../widgets/section_shell.dart';
 import '../widgets/tags.dart';
+import '../widgets/focus_ring.dart';
 
 /// Core languages as large tiles, then the grouped capabilities on a
 /// draggable 3D sphere beside an accessible group list. Deliberately no
@@ -262,6 +263,14 @@ class _GroupButton extends StatelessWidget {
     final p = context.palette;
     final radius = pill ? Radii.pill : BorderRadius.circular(Radii.md);
     final fg = selected ? p.text : p.muted;
+    return FocusRing(
+      radius: pill ? 30 : Radii.md,
+      child: _body(context, p, radius, fg),
+    );
+  }
+
+  Widget _body(
+      BuildContext context, PortfolioPalette p, BorderRadius radius, Color fg) {
     return Semantics(
       button: true,
       selected: selected,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'tokens.dart';
+import '../widgets/focus_ring.dart';
 
 ThemeData portfolioTheme(Brightness brightness) {
   final p = brightness == Brightness.dark
@@ -25,6 +26,10 @@ ThemeData portfolioTheme(Brightness brightness) {
   final text = _textTheme(p);
   final buttonShape =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  // Keyboard focus draws a 2 px accent outline on every themed button (see
+  // FocusVisible); the tinted focusColor alone was nearly invisible.
+  WidgetStateProperty<BorderSide?> focusSide(BorderSide? rest) =>
+      FocusVisible.sideProperty(p.accent, rest);
 
   return ThemeData(
     useMaterial3: true,
@@ -59,11 +64,10 @@ ThemeData portfolioTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.text,
-        side: BorderSide(color: p.border, width: 1.2),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
         shape: buttonShape,
         textStyle: text.labelLarge,
-      ),
+      ).copyWith(side: focusSide(BorderSide(color: p.border, width: 1.2))),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
@@ -71,14 +75,14 @@ ThemeData portfolioTheme(Brightness brightness) {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         shape: buttonShape,
         textStyle: text.labelLarge,
-      ),
+      ).copyWith(side: focusSide(null)),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
         foregroundColor: p.text,
         shape: buttonShape,
         minimumSize: const Size(44, 44),
-      ),
+      ).copyWith(side: focusSide(null)),
     ),
   );
 }

@@ -92,7 +92,10 @@ class _WaveJourney extends StatelessWidget {
             height: _height,
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(
-                child: CustomPaint(
+                child: // Scroll-driven: its own layer, so drawing the line does not
+                    // re-record the cards.
+                    RepaintBoundary(
+                        child: CustomPaint(
                   painter: _WavePainter(
                     points: points,
                     progress: progress,
@@ -106,7 +109,7 @@ class _WaveJourney extends StatelessWidget {
                     current: [for (final m in items) m.current],
                     repaint: scroll,
                   ),
-                ),
+                )),
               ),
               for (final (i, m) in items.indexed)
                 Positioned(

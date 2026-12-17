@@ -165,9 +165,13 @@ class _CaseStudyDialog extends StatefulWidget {
 class _CaseStudyDialogState extends State<_CaseStudyDialog> {
   final _scroll = ScrollController();
 
+  /// Kept out of Tab order, like the page's (see PortfolioPage).
+  final _selectionFocus = FocusNode(skipTraversal: true);
+
   @override
   void dispose() {
     _scroll.dispose();
+    _selectionFocus.dispose();
     super.dispose();
   }
 
@@ -207,6 +211,7 @@ class _CaseStudyDialogState extends State<_CaseStudyDialog> {
             label: '${project.title} case study',
             child: Stack(children: [
               SelectionArea(
+                focusNode: _selectionFocus,
                 child: SingleChildScrollView(
                   controller: _scroll,
                   child: Column(

@@ -7,6 +7,7 @@ import '../theme/theme_controller.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import '../widgets/section_shell.dart';
+import '../widgets/focus_ring.dart';
 
 /// Sections reachable from the navigation, in page order.
 enum PageSection {
@@ -134,8 +135,10 @@ class NavBar extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 14),
-                    side: BorderSide(color: p.accent.withValues(alpha: 0.6)),
                     foregroundColor: p.accent,
+                  ).copyWith(
+                    side: FocusVisible.sideProperty(p.accent,
+                        BorderSide(color: p.accent.withValues(alpha: 0.6))),
                   ),
                   child: const Text('Résumé'),
                 ),
@@ -153,7 +156,10 @@ class NavBar extends StatelessWidget {
           left: 0,
           right: 0,
           bottom: 0,
-          child: ListenableBuilder(
+          child: // Changes on every scroll frame: its own layer, so the bar around
+              // it is not re-recorded each time.
+              RepaintBoundary(
+                  child: ListenableBuilder(
             listenable: scroll,
             builder: (context, _) {
               final pos = scroll.hasClients ? scroll.position : null;
@@ -173,7 +179,7 @@ class NavBar extends StatelessWidget {
                 ),
               );
             },
-          ),
+          )),
         ),
       ]),
     );
@@ -190,20 +196,23 @@ class _Logo extends StatelessWidget {
       label: '${PortfolioContent.name}, back to top',
       button: true,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const BrandMark(size: 38, intro: true),
-            const SizedBox(width: 12),
-            Text(
-              PortfolioContent.firstName,
-              style: context.text.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ]),
+      child: FocusRing(
+        radius: 10,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const BrandMark(size: 38, intro: true),
+              const SizedBox(width: 12),
+              Text(
+                PortfolioContent.firstName,
+                style: context.text.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -287,24 +296,26 @@ class _MobileMenu extends StatelessWidget {
                   ),
                 ),
                 for (final (i, s) in PageSection.values.indexed)
-                  InkWell(
-                    onTap: () => Navigator.of(context).pop(s),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 14, horizontal: 8),
-                      child: Row(children: [
-                        Text('0${i + 1}',
-                            style: context.text.labelMedium
-                                ?.copyWith(color: p.accent)),
-                        const SizedBox(width: 18),
-                        Text(
-                          s.label,
-                          style: context.text.headlineMedium?.copyWith(
-                            color: s == active ? p.accent : p.text,
+                  FocusRing(
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(s),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 14, horizontal: 8),
+                        child: Row(children: [
+                          Text('0${i + 1}',
+                              style: context.text.labelMedium
+                                  ?.copyWith(color: p.accent)),
+                          const SizedBox(width: 18),
+                          Text(
+                            s.label,
+                            style: context.text.headlineMedium?.copyWith(
+                              color: s == active ? p.accent : p.text,
+                            ),
                           ),
-                        ),
-                      ]),
+                        ]),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 16),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/link.dart';
 
 import '../theme/tokens.dart';
+import 'focus_ring.dart';
 
 /// Opens [url] in a new tab. Rendered as a real `<a>` on the web, so it
 /// supports middle-click, "copy link" and is visible to crawlers.
@@ -47,6 +48,10 @@ class _GradientButtonState extends State<GradientButton> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final lifted = _hover && !Motion.reduced(context);
+    return FocusRing(child: _button(context, p, lifted));
+  }
+
+  Widget _button(BuildContext context, PortfolioPalette p, bool lifted) {
     return AnimatedContainer(
       duration: Motion.fast,
       curve: Curves.easeOut,

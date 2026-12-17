@@ -39,6 +39,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Pushparaj Manickam">
   <link rel="manifest" href="manifest.json">
+  <!-- Fetch the above-the-fold portrait and display face while the engine
+       downloads; Flutter loads assets with fetch(), so as="fetch" lets it
+       reuse these responses instead of starting after the first frame. -->
+  <link rel="preload" href="assets/assets/images/portrait.webp" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/SpaceGrotesk-Bold.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Inter-Regular.ttf" as="fetch" crossorigin>
 
   <!-- Structured data: lets search engines show a rich profile result. -->
   <script type="application/ld+json">

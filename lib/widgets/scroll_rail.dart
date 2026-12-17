@@ -43,7 +43,10 @@ class RailSegment extends StatelessWidget {
           children: [
             SizedBox(
               width: width,
-              child: CustomPaint(
+              child: // Repaints on every scroll frame; its own layer keeps that from
+                  // re-recording the entry beside it.
+                  RepaintBoundary(
+                      child: CustomPaint(
                 painter: RailPainter(
                   reached: (height) {
                     if (scroll == null) return height; // reduced motion
@@ -62,7 +65,7 @@ class RailSegment extends StatelessWidget {
                   background: p.background,
                   repaint: scroll,
                 ),
-              ),
+              )),
             ),
             SizedBox(width: gap),
             Expanded(child: child),

@@ -33,6 +33,10 @@ class _PortfolioPageState extends State<PortfolioPage> {
   /// Mouse position on the page, for the ambient cursor glow.
   final _pointer = ValueNotifier<Offset?>(null);
 
+  /// The text selection area's focus: kept out of Tab order, where it would
+  /// be an invisible stop that does nothing for keyboard users.
+  final _selectionFocus = FocusNode(skipTraversal: true);
+
   double get _navHeight => context.windowSize.isCompact ? 64 : 76;
 
   @override
@@ -47,6 +51,7 @@ class _PortfolioPageState extends State<PortfolioPage> {
     _active.dispose();
     _scrolled.dispose();
     _pointer.dispose();
+    _selectionFocus.dispose();
     super.dispose();
   }
 
@@ -101,10 +106,17 @@ class _PortfolioPageState extends State<PortfolioPage> {
     // only these few section nodes move instead of every text node on the
     // page — this is what keeps scrolling smooth with the accessibility tree
     // enabled on the web.
+    //
+    // Each is also its own repaint boundary: a scroll repaints the scroll
+    // view, which otherwise re-records every section's drawing, off-screen
+    // ones included, on every scroll frame. With boundaries the recorded
+    // sections are reused and only re-composited.
     Widget anchor(PageSection s, Widget child) => KeyedSubtree(
           key: _keys[s],
-          child: Semantics(
-              container: true, explicitChildNodes: true, child: child),
+          child: RepaintBoundary(
+            child: Semantics(
+                container: true, explicitChildNodes: true, child: child),
+          ),
         );
 
     return Scaffold(
@@ -117,16 +129,19 @@ class _PortfolioPageState extends State<PortfolioPage> {
             child: AmbientBackground(scroll: _scroll, pointer: _pointer),
           ),
           SelectionArea(
+            focusNode: _selectionFocus,
             child: SingleChildScrollView(
               controller: _scroll,
               child: Column(children: [
-                Semantics(
-                  container: true,
-                  explicitChildNodes: true,
-                  child: HeroSection(
-                    scroll: _scroll,
-                    topInset: nav,
-                    onViewWork: () => _goTo(PageSection.work),
+                RepaintBoundary(
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: HeroSection(
+                      scroll: _scroll,
+                      topInset: nav,
+                      onViewWork: () => _goTo(PageSection.work),
+                    ),
                   ),
                 ),
                 anchor(PageSection.about, const AboutSection()),
@@ -142,10 +157,12 @@ class _PortfolioPageState extends State<PortfolioPage> {
                 anchor(PageSection.journey, const JourneySection()),
                 const SectionSeam(),
                 anchor(PageSection.contact, const ContactSection()),
-                Semantics(
-                  container: true,
-                  explicitChildNodes: true,
-                  child: SiteFooter(onBackToTop: _goHome),
+                RepaintBoundary(
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: SiteFooter(onBackToTop: _goHome),
+                  ),
                 ),
               ]),
             ),
