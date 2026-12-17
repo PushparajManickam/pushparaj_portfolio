@@ -6,7 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pushparaj_portfolio/app.dart';
 import 'package:pushparaj_portfolio/content/portfolio_content.dart';
 import 'package:pushparaj_portfolio/theme/theme_controller.dart';
+import 'package:pushparaj_portfolio/motion/magnetic.dart';
+import 'package:pushparaj_portfolio/motion/paint_transform.dart';
+import 'package:pushparaj_portfolio/sections/about_section.dart';
 import 'package:pushparaj_portfolio/sections/case_study_dialog.dart';
+import 'package:pushparaj_portfolio/sections/contact_section.dart';
 import 'package:pushparaj_portfolio/theme/portfolio_theme.dart';
 import 'package:pushparaj_portfolio/widgets/hover_card.dart';
 import 'package:pushparaj_portfolio/widgets/project_artwork.dart';
@@ -221,6 +225,77 @@ void main() {
     }
   });
 
+  test('magnetic pull follows the pointer and is capped', () {
+    const size = Size(160, 48);
+    expect(Magnetic.pull(const Offset(80, 24), size), Offset.zero);
+    expect(Magnetic.pull(const Offset(100, 24), size), const Offset(4.4, 0));
+    expect(Magnetic.pull(const Offset(160, 0), size, reach: 8),
+        const Offset(8, -5.28));
+    expect(Magnetic.pull(const Offset(-400, 900), size, reach: 8),
+        const Offset(-8, 8));
+  });
+
+  Offset paintOffset(WidgetTester tester, Finder inside) {
+    final t = tester.widget<PaintTransform>(find
+        .descendant(of: inside, matching: find.byType(PaintTransform))
+        .first);
+    return Offset(t.transform.storage[12], t.transform.storage[13]);
+  }
+
+  testWidgets('contact: details, crystal and magnetic buttons', (tester) async {
+    await pumpPortfolio(tester, 1440, reduceMotion: false);
+    final email = find.text('Email me');
+    await centre(tester, email);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('07 — CONTACT'), findsOneWidget);
+    expect(find.text(PortfolioContent.location), findsWidgets);
+    expect(find.byType(ContactCrystal), findsOneWidget);
+
+    final magnet =
+        find.ancestor(of: email, matching: find.byType(Magnetic)).first;
+    final box = tester.getRect(magnet);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(box.centerRight - const Offset(4, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final pulled = paintOffset(tester, magnet);
+    expect(pulled.dx, greaterThan(4), reason: 'drawn toward the pointer');
+    // The tap target does not move.
+    expect(tester.getRect(magnet), box);
+    final lean = tester.widget<ContactCrystal>(find.byType(ContactCrystal));
+    expect(lean.lean, isNot(Offset.zero), reason: 'crystal leans');
+
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // The page's ambient layer, which also follows the pointer, settles on
+    // its own clock.
+    for (var i = 0; i < 40 && tester.hasRunningAnimations; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(paintOffset(tester, magnet), Offset.zero);
+    expect(tester.widget<ContactCrystal>(find.byType(ContactCrystal)).lean,
+        Offset.zero);
+    expect(tester.hasRunningAnimations, isFalse, reason: 'rests');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('contact on mobile and under reduced motion', (tester) async {
+    await pumpPortfolio(tester, 375);
+    await centre(tester, find.text('Email me'));
+    expect(find.byType(ContactCrystal), findsNothing);
+    expect(find.text('Copy email'), findsOneWidget);
+    // Reduced motion: magnets are inert wrappers.
+    final magnet = find
+        .ancestor(of: find.text('Email me'), matching: find.byType(Magnetic))
+        .first;
+    expect(find.descendant(of: magnet, matching: find.byType(PaintTransform)),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('copy email puts the address on the clipboard', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -266,7 +341,10 @@ void main() {
       (tester) async {
     await pumpPortfolio(tester, 1440);
     for (final fact in PortfolioContent.aboutFacts) {
-      expect(find.text(fact.value), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(AboutSection), matching: find.text(fact.value)),
+          findsOneWidget);
     }
     for (final e in PortfolioContent.expertise) {
       expect(find.text(e.title), findsOneWidget);
