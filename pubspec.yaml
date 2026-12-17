@@ -2,21 +2,22 @@ name: pushparaj_portfolio
 description: "Portfolio website of Pushparaj Manickam, Senior Flutter Engineer."
 publish_to: 'none'
 
-version: 2.0.0+2
+version: 3.0.0+3
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
-  flutter: ">=3.24.0"
+  flutter: ">=3.27.0"
 
 dependencies:
-  cupertino_icons: ^1.0.9
   flutter:
     sdk: flutter
 
+  # Referenced by framework widgets (e.g. iOS-style selection UI); tree-shaken.
+  cupertino_icons: ^1.0.9
+  # Brand icons (GitHub, LinkedIn, Google Play). Icons are tree-shaken on build.
   font_awesome_flutter: ^10.6.0
   shared_preferences: ^2.3.2
   url_launcher: ^6.2.2
-  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -27,6 +28,26 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/profile_picture_0.png
-    - assets/images/app_logo.png
+    - assets/images/portrait.webp
     - assets/resume/Pushparaj_Manickam_Flutter_Developer.pdf
+
+  # Static, Latin-subset instances of OFL fonts (see assets/fonts/OFL-*.txt).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500
